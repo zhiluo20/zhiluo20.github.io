@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f4f0">
+<meta name="description" content="Slide Studio is a local-first presentation workspace for Mac and iPad. Make editable slides, compose motion and present on your own terms.">
+<meta property="og:title" content="Slide Studio — Make ideas move.">
+<meta property="og:description" content="A new presentation workspace for Mac and iPad.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.mecury.co.uk/slide-studio/">
+<meta property="og:image" content="https://www.mecury.co.uk/slide-studio/assets/icon.webp">
+<link rel="canonical" href="https://www.mecury.co.uk/slide-studio/">
+<link rel="icon" type="image/webp" href="assets/icon.webp">
+<link rel="stylesheet" href="site.css">
+<title>Slide Studio — Make ideas move.</title>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main" data-zh="跳至主要内容">Skip to content</a>
+<header class="site-header">
+  <nav class="nav wrap" aria-label="Main navigation">
+    <a class="brand" href="#top"><img src="assets/icon.webp" alt="" width="38" height="38"><span>Slide Studio</span></a>
+    <div class="nav-links"><a href="#canvas" data-zh="工作台">Workspace</a><a href="#motion" data-zh="动效">Motion</a><a href="#present" data-zh="演讲">Present</a></div>
+    <div class="nav-end"><button id="language" class="language" type="button" aria-label="Switch to Chinese">简中</button><a class="nav-cta" href="#release" data-zh="发布信息">Release info <span aria-hidden="true">↗</span></a></div>
+  </nav>
+</header>
+<main id="main">
+<section class="hero wrap" id="top">
+  <div class="hero-intro">
+    <div class="eyebrow"><span class="status-dot"></span><span data-zh="全新的演示文稿工作台 · Mac 与 iPad">A NEW PRESENTATION WORKSPACE · MAC &amp; IPAD</span></div>
+    <h1><span data-zh="让创意">Make ideas</span><br><em data-zh="动起来。">move.</em></h1>
+    <div class="hero-aside"><p data-zh="从第一张画布到最后一幕。自由编辑、精心编排动效，在自己的设备上完成整场演示。">From the first blank canvas to the final frame. Compose freely, bring your ideas to life, and present from your own device.</p><a class="primary" href="#canvas"><span data-zh="体验交互演示">Explore the workspace</span><span aria-hidden="true">↓</span></a></div>
+  </div>
+  <div id="canvas" class="demo-anchor">
+  <div class="demo-toolbar"><span class="label"><span class="small-dot"></span><span data-zh="交互式体验 · 概念演示">INTERACTIVE CONCEPT DEMO</span></span><span data-zh="示例文稿 / 03 页">Sample document / 03 slides</span></div>
+  <div class="studio" id="studio">
+    <div class="windowbar">
+      <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div><span class="window-title">Form &amp; Motion.sld</span>
+      <div class="mode-switch" role="group" aria-label="Preview mode">
+        <button type="button" data-mode="edit" aria-pressed="true" data-zh="编辑">Edit</button><button type="button" data-mode="present" aria-pressed="false" data-zh="放映">Present</button>
+      </div>
+    </div>
+    <div class="ribbon" aria-hidden="true"><span class="ribbon-side"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14"/></svg><span>＋</span></span><span class="ribbon-center"><span>T</span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12" rx="2"/><circle cx="15" cy="15" r="6"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 17 6-6 4 4 3-3 4 4"/></svg><svg viewBox="0 0 24 24"><path d="M4 20v-8m5 8V4m5 16V9m5 11V2"/></svg></span><span class="ribbon-side"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg><span>✳</span></span></div>
+    <div class="workspace">
+      <div class="thumbnail-strip" role="group" aria-label="Slide navigation">
+        <button type="button" class="thumb selected" data-slide="0" aria-label="Slide 1" aria-current="true"><span>01</span><span class="mini mini-a"><i></i><b>FORM<br>IN MOTION.</b></span></button>
+        <button type="button" class="thumb" data-slide="1" aria-label="Slide 2"><span>02</span><span class="mini mini-b"><i></i><b>A SHIFT<br>IN SCALE.</b></span></button>
+        <button type="button" class="thumb" data-slide="2" aria-label="Slide 3"><span>03</span><span class="mini mini-c"><i></i><b>THE<br>FINAL FRAME.</b></span></button>
+      </div>
+      <div class="canvas-area"><div class="paper-frame"><div class="paper" id="paper" data-scene="0" aria-live="polite">
+          <div class="paper-grain"></div><div class="artwork"><div class="orb"><div class="orb-inner"></div><div class="orb-cut"></div></div><div class="ring ring-a"></div><div class="ring ring-b"></div><div class="orbit-line"></div></div>
+          <div class="slide-header"><span>STUDIO / 01</span><span id="slide-tag">01 — FORM</span></div>
+          <div class="slide-copy"><div class="slide-kicker" id="slide-kicker">A STUDY IN EXPRESSION</div><strong id="slide-title">Form<br>in motion.</strong><div id="slide-caption">An idea is never still.</div></div>
+          <div class="slide-footer"><span>FORM &amp; MOTION</span><span id="slide-number">01 / 03</span></div>
+      </div></div></div>
+      <aside class="inspector" aria-label="Transition options">
+        <div class="inspector-title" data-zh="切换">Transition</div>
+        <div class="inspector-label" data-zh="进入本页">Between slides</div>
+        <div class="transition-options" role="group" aria-label="Transition">
+          <button class="effect active" type="button" aria-pressed="true" data-effect="morph"><span class="effect-symbol morph-symbol"></span><span>Morph</span></button>
+          <button class="effect" type="button" aria-pressed="false" data-effect="fade"><span class="effect-symbol fade-symbol"></span><span>Fade</span></button>
+          <button class="effect" type="button" aria-pressed="false" data-effect="push"><span class="effect-symbol push-symbol"></span><span>Push</span></button>
+        </div>
+        <div class="inspector-rule"></div><div class="inspector-label" data-zh="持续时间">Duration</div><output id="duration-read">0.8 s</output><input id="duration" type="range" min="300" max="1500" step="100" value="800" aria-label="Transition duration">
+        <p class="hint" data-zh="改变转场后，点击下一张查看效果。">Choose an effect, then move to the next slide.</p>
+      </aside>
+    </div>
+    <div class="playbar"><span class="playbar-label" data-zh="文稿预览">Document preview</span><div class="play-controls"><button id="prev" type="button" aria-label="Previous slide">‹</button><button id="play" type="button" aria-label="Play demo" aria-pressed="false">▶</button><button id="next" type="button" aria-label="Next slide">›</button></div><span id="counter">01 / 03</span></div>
+  </div>
+  <div class="demo-foot"><span data-zh="试试翻页、切换转场或预览放映。">Try changing slides, transitions, or preview modes.</span><span data-zh="网页示意，非应用截图">Web illustration · not an app screenshot</span></div>
+  </div>
+</section>
+
+<section class="statement wrap section" id="motion">
+ <div class="section-index">01 — <span data-zh="动效">MOTION</span></div>
+ <div class="statement-top reveal"><h2><span data-zh="不是简单翻页。">More than a slide.</span><br><em data-zh="是下一幕。">A next scene.</em></h2><p data-zh="画面中的物体可以改变位置、比例与形态；多页镜头也可以共享同一个舞台。让内容之间的关系，由动效来表达。">Objects can change position, scale and shape. Adjacent scenes can share a continuous stage. Let movement express the relationship between your ideas.</p></div>
+ <div class="motion-display reveal">
+   <div class="motion-cards" aria-hidden="true"><div class="motion-card card-one"><small>01 / SOURCE</small><div class="tile"></div><b>One idea.</b></div><div class="motion-card card-two"><small>02 / IN BETWEEN</small><div class="tile"></div><b>In motion.</b></div><div class="motion-card card-three"><small>03 / ARRIVAL</small><div class="tile"></div><b>New perspective.</b></div><div class="motion-path"><svg viewBox="0 0 700 220" preserveAspectRatio="none"><path d="M30 170 C200 170 260 15 400 50 S590 145 675 50" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6"/></svg></div></div>
+   <div class="motion-info"><span class="label">MORPH · ONE TAKE · KEYFRAMES</span><p data-zh="为每页选择转场，为对象设置关键帧。掌控节奏，而不是接受固定的模板效果。">Set transitions per slide and keyframes per object. Direct the rhythm rather than accept a fixed template.</p><a href="#canvas" class="text-link" data-zh="返回交互演示 ↑">Try it above ↑</a></div>
+ </div>
+</section>
+
+<section class="material section wrap">
+  <div class="section-index">02 — <span data-zh="自由创作">CREATION</span></div>
+  <div class="statement-top reveal"><h2><span data-zh="不是平面截图。">Not a flat image.</span><br><em data-zh="是一张开放画布。">An open canvas.</em></h2><p data-zh="用文字、矢量图形、数据图表和本地媒体组织你的想法。HTML、SVG 与 PowerPoint 导入路径让已有内容有机会继续编辑，兼容性差异可在导入时查看。">Build with text, vector shapes, charts and local media. Import pathways for HTML, SVG and PowerPoint let existing material become part of the editable workflow, with compatibility differences surfaced during import.</p></div>
+  <div class="layer-showcase reveal">
+   <div class="layer-visual" aria-hidden="true"><div class="layer-grid"></div><div class="layer sheet-base"><span>BASE / SVG</span><div class="layer-shape"></div></div><div class="layer sheet-content"><span>CONTENT / TEXT</span><b>Colour.<br>Shape.<br>Meaning.</b></div><div class="layer sheet-chart"><span>DATA / CHART</span><div class="bar-graph"><i></i><i></i><i></i><i></i><i></i></div></div></div>
+   <div class="layer-copy"><div class="label" data-zh="可编辑的内容结构">EDITABLE BY DESIGN</div><h3 data-zh="分层，而不是压平。">Layered, not flattened.</h3><p data-zh="在支持的导入内容中保留可单独调整的对象。检查不兼容内容，继续完善你的文稿。">Keep independently editable objects where import supports them. Review incompatible content, then refine your document.</p><ul><li data-zh="文字与矢量形状">Text &amp; vector shapes</li><li data-zh="数据图表与表格">Charts &amp; tables</li><li data-zh="HTML、SVG 与 PPTX 导入">HTML, SVG &amp; PPTX import</li><li data-zh="AI 编辑建议先预览再应用">Review AI edit suggestions before applying</li></ul></div>
+  </div>
+</section>
+
+<section class="present section" id="present"><div class="wrap">
+  <div class="section-index">03 — <span data-zh="演讲">PRESENTATION</span></div>
+  <div class="statement-top reveal"><h2><span data-zh="两个视角。">Two perspectives.</span><br><em data-zh="同一场演讲。">One presentation.</em></h2><p data-zh="你的演讲者视图可以保留备注、当前页、下一页和计时。在独立外接屏上，观众只看到演示内容。">Keep notes, the current and next slide, and timing in the presenter view. On an independent external display, the audience sees just the presentation.</p></div>
+  <div class="presenter-art reveal"><div class="audience-screen"><div class="screen-label" data-zh="观众屏">AUDIENCE</div><div class="audience-paper"><span>FORM &amp; MOTION</span><div class="audience-orb"></div><strong>Make<br>it move.</strong></div></div><div class="presenter-screen"><div class="screen-label" data-zh="演讲者视图">PRESENTER VIEW</div><div class="presenter-ui"><div><div class="tiny-slide"><i></i><b>Make<br>it move.</b></div><small data-zh="当前页">CURRENT</small></div><div><div class="tiny-slide next-tiny"><i></i><b>New<br>perspective.</b></div><small data-zh="下一页">NEXT</small></div><div class="notes"><span>02:18</span><small data-zh="演讲者备注">SPEAKER NOTES</small><p data-zh="从形态变化引入下一幕。">Introduce the change in form before moving forward.</p></div></div></div></div>
+  <div class="present-footer"><span data-zh="独立外接屏演示示意">Independent external display · illustration</span><span>MAC / IPAD</span></div>
+</div></section>
+
+<section class="release wrap section" id="release">
+ <div class="section-index">04 — <span data-zh="发布信息">RELEASE</span></div>
+ <div class="release-inner reveal"><img src="assets/icon.webp" width="116" height="116" alt="Slide Studio app icon"><div><div class="eyebrow"><span class="status-dot"></span><span data-zh="正在准备发布">PREPARING FOR RELEASE</span></div><h2><span data-zh="你的想法，">Your ideas.</span><br><em data-zh="你的舞台。">Your stage.</em></h2><p data-zh="Slide Studio 为 Mac 与 iPad 打造。正式下载地址与版本信息将在发行渠道确认后公布。">Slide Studio is built for Mac and iPad. Official download links and release details will appear when distribution is confirmed.</p><a href="#canvas" class="primary"><span data-zh="再次体验">Explore the demo</span><span>↑</span></a></div></div>
+</section>
+</main>
+<footer class="footer"><div class="wrap footer-inner"><a class="brand" href="#top"><img src="assets/icon.webp" alt="" width="32" height="32">Slide Studio</a><span data-zh="Mecury 的另一项创作。">Another creation by Mecury.</span><a href="/" data-zh="Mecury 主页 ↗">Mecury home ↗</a><span>© 2026 Mecury</span></div></footer>
+</body>
+</html>
