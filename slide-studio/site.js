@@ -94,6 +94,9 @@
   function language(zh) {
     root.lang=zh?'zh-CN':'en';
     labels.forEach(el=>el.textContent=zh?el.dataset.zh:el.dataset.en);
+    $$('.footer a[data-help]').forEach(link => {
+      link.setAttribute('href', (zh ? '' : 'en/') + link.dataset.help + '/');
+    });
     $('#language').textContent=zh?'EN':'简中';
     $('#language').setAttribute('aria-label',zh?'Switch to English':'切换为简体中文');
     document.title=zh?'Slide Studio — 让创意动起来。':'Slide Studio — Make ideas move.';

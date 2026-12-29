@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>帮助与支持 · Slide Studio</title>
+<link rel="canonical" href="https://www.mecury.co.uk/slide-studio/support/">
+<link rel="alternate" hreflang="zh-Hans" href="https://www.mecury.co.uk/slide-studio/support/">
+<link rel="alternate" hreflang="en" href="https://www.mecury.co.uk/slide-studio/en/support/">
+<link rel="stylesheet" href="../help-pages.css">
+<script defer src="../feedback.js"></script>
+</head>
+<body>
+<header>
+<strong>Slide Studio</strong>
+<nav aria-label="产品帮助与协议">
+  <a aria-current="page" href="../support/">帮助与支持</a>
+  <a href="../privacy/">隐私政策</a>
+  <a href="../terms/">用户协议</a>
+  <a lang="en" hreflang="en" href="../en/support/">English</a>
+</nav>
+</header>
+<main>
+<h1>帮助与支持</h1>
+<p>Slide Studio 应用和官网由罗志（Zhi Luo）个人运营。</p>
+<p>先判断问题能不能公开。功能建议、用空白文稿就能重现的问题可以在 GitHub 反馈。涉及账号、个人信息、未公开文稿、录音或安全问题，请用邮件。</p>
+<section id="compose" aria-labelledby="compose-title" hidden>
+  <h2 id="compose-title">写反馈</h2>
+  <label for="message">遇到了什么问题？</label>
+  <textarea id="message" rows="5" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="handling routes" placeholder="版本和设备、操作步骤、预期和实际结果…"></textarea>
+  <small id="handling">输入内容不会上传或保存在官网。刷新或离开会清空。请勿填写密码、密钥或敏感资料。</small>
+  <p id="routes"><strong>邮件是私密的</strong>，需在邮件应用确认发送。<strong>GitHub 提交后公开</strong>，需自行粘贴、检查并提交。</p>
+  <div class="actions">
+    <button type="button" id="make-email" disabled>生成邮件草稿</button>
+    <button type="button" id="copy-issue" disabled>复制并打开 GitHub</button>
+    <button type="button" id="clear-message" disabled>清空</button>
+  </div>
+  <p id="feedback-status" role="status" aria-live="polite"></p>
+</section>
+<section aria-labelledby="private">
+<h2 id="private">私密问题：发邮件</h2>
+<p><a class="action" href="mailto:support@mecury.co.uk">support@mecury.co.uk</a></p>
+<p>点击邮箱只会打开草稿。请检查收件人、正文和附件，再点击发送。如果没有配置邮件应用，请把地址复制到常用邮箱。请勿发送密码、验证码、API 密钥或登录链接。</p>
+</section>
+<section aria-labelledby="public">
+<h2 id="public">公开问题：在 GitHub 提交</h2>
+<p>在应用的「设置 → 帮助与反馈」填写问题，点击「复制正文并打开新建公开 Issue 表单」。<strong>复制完成不等于已提交。</strong> 请登录 GitHub，填写标题，粘贴正文，检查无误后再提交。提交后任何人都能看到。</p>
+<p><a href="https://github.com/zhiluo20/slide-studio-releases/issues">查看已有问题</a> · <a id="open-issue" class="action" target="_blank" rel="noopener noreferrer" href="https://github.com/zhiluo20/slide-studio-releases/issues/new">新建公开 Issue</a></p>
+<p>如果无法自动复制，请手动复制正文，再点「新建公开 Issue」。没有 GitHub 账号可改用邮件。应用内「保存反馈草稿」只保存文件，系统分享只发往你选择的目标。</p>
+</section>
+<h2>怎样让问题更容易复现</h2>
+<ol><li>写明 Slide Studio 版本和构建号、系统版本、设备型号。Mac 直发版可在「设置 → 版本与更新」查看版本号。</li><li>从一份新文稿开始，列出最短操作步骤、预期结果和实际结果。说明问题是偶发还是每次出现。</li><li>如需配图，请遮盖姓名、文件路径、账号、讲者备注和对话。对于无法公开的内容，建议先用合成数据复现，再决定是否附上样例。</li></ol>
+<p>例如：「Mac 上新建文稿，插入柱形图，切换为表格后想改回柱形图。预期图表类型入口仍在，实际找不到。每次都能复现。」</p>
+<h2>常见问题</h2>
+<details><summary>个人商用免费吗？公司或学校如何使用？</summary><p>官网 Mac 直发版允许个人免费使用，包括个人商业演示。公司、学校等单位采购、部署或组织使用前，请联系 <a href="mailto:support@mecury.co.uk">support@mecury.co.uk</a> 确认。详情见<a href="../terms/">用户协议</a>。</p></details>
+<details><summary>Mac 安装和更新</summary><p>本次 Mac 直发候选版面向 macOS 15 或更新版本，支持 Apple Silicon 和 Intel。打开安装盘后可以使用安装引导，或把 Slide Studio 拖至「应用程序」。更新前请先保存文稿并按 ⌘Q 退出。若系统提示无法验证应用，请先确认下载来源和版本，不要关闭系统安全保护。</p></details>
+<details><summary>怎样发给别人看，而不分享我的问答和录音？</summary><p>用「分享文稿 → 仅预览」生成 .sldshow，或分享 PDF 静态页。演讲录音和私密对话不会作为附加记录包含在内，但页面本身的文字、媒体或交互内容仍可见。发送可编辑原件前，请先检查备注、历史和录音。</p></details>
+<details><summary>找回文件和先前版本</summary><p>在 Mac 上，「从最近编辑移除」只移除卡片；「删除文件」把原件移入系统废纸篓。若尚未清空，可到 Finder 的废纸篓检查。文稿仍在时，打开「文件 → 文稿版本历史」查看可用版本。文件提供器和同步服务也可能保有副本。</p></details>
+<details><summary>麦克风没有收到声音</summary><p>先停止收听，检查系统设置中的麦克风权限、输入设备和硬件静音。仍有问题时，请告诉我们是听写、语音对话还是演讲记录，说明设备和输入方式。不需要发真实录音或转写内容。</p></details>
+<details id="privacy-help">
+  <summary>你们会收集我的个人资料吗？如何删除资料？</summary>
+  <p><strong>使用本地编辑功能时，我们不收集你的个人资料、文稿、演讲录音或 AI 记忆。</strong> 无需注册 Slide Studio 账号。仅存放在你设备上的内容，我们看不到，也无法替你远程删除。你可以在应用或文件管理器中自行管理。</p>
+  <p>使用在线 AI、云盘等服务时，相应服务商会按你的操作处理相关内容。你在 GitHub 主动提交的反馈会公开。</p>
+  <p>如果你主动发邮件，开发者会收到你的发件地址和邮件内容，并保留往来邮件以便跟进，不另建用户档案。要删除此前发来的支持邮件，请联系 <a href="mailto:support@mecury.co.uk">support@mecury.co.uk</a>，说明邮件日期和主题即可，不需要再发文稿。详见<a href="../privacy/">隐私政策</a>。</p>
+</details>
+</main>
+<footer><a href="../support/">帮助与支持</a><a href="mailto:support@mecury.co.uk">support@mecury.co.uk</a></footer>
+</body>
+</html>
