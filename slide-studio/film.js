@@ -1575,7 +1575,7 @@ function connectHall(binary){
   details.push({v,indices})
   part(v,indices,objects,k)
  }
- const drawBook=laptopBytes?makeComputer(gl):null
+ let drawBook=laptopBytes?makeComputer(gl):null
  gl.useProgram(prog)
  const path=new Float32Array(binary,at),view=new Float32Array(16)
  let texStamp='';const tex=[gl.createTexture(),gl.createTexture(),gl.createTexture()]
@@ -1756,7 +1756,7 @@ function connectHall(binary){
   const letter=english+'|'+fx.toFixed(4)+'|'+fy.toFixed(4)
   const fresh=width!==prevWidth||height!==prevHeight||monitorLanguage!==letter
   const pass=front<0?'ride':passage.scale.toFixed(6)+'/'+passage.amount.toFixed(5)
-  if(!fresh&&previousShot===sec&&frontState===front&&pass===previousPass)return true
+  if((drawBook||!laptopBytes)&&!fresh&&previousShot===sec&&frontState===front&&pass===previousPass)return true
   previousPass=pass
   if(!texStamp||sec<12.8)paintLED(ms,front>=0)
   if(!texStamp||frontState!==front){lightFromScreen();texStamp='ready'}
@@ -1793,6 +1793,7 @@ function connectHall(binary){
     if(sec>18.7&&set.kind!==10)continue
     gl.bindVertexArray(set.vao);gl.drawElementsInstanced(gl.TRIANGLES,set.count,gl.UNSIGNED_SHORT,0,set.num)
   }
+  if(!drawBook&&laptopBytes)drawBook=makeComputer(gl)
   if(drawBook){drawBook(view,null,sec);gl.useProgram(prog)}
   for(const set of sets)if(set.kind===8){
     gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
@@ -1850,6 +1851,85 @@ function reelRate(pos){
  if(i===3)return pos<stageOpen?(stageOpen-launchTime)/3.55:(11.9-stageOpen)/34.4
  return (b-a)/duration
 }
+// Resume at a verified block boundary. A cache that ignores Range and
+// returns the entire asset is equally valid. Never hold up the title.
+async function streamGeometry(file,expected){
+ const block=147456,out=new Uint8Array(expected)
+ let cursor=0
+ while(cursor<expected){
+  const last=Math.min(expected-1,cursor+block-1)
+  let done=false
+  for(let attempt=0;attempt<3&&!done;attempt++){
+   const controller=new AbortController()
+   const timer=setTimeout(()=>controller.abort(),attempt===0?5200:9800)
+   try{
+    const res=await fetch(mediaBase+file,{headers:{Range:'bytes='+cursor+'-'+last},cache:attempt?'reload':'default',signal:controller.signal,priority:'low'})
+    if(!res.ok)throw Error('Geometry unavailable')
+    const bytes=await res.arrayBuffer()
+    if(res.status===200&&bytes.byteLength===expected)return bytes
+    const range=res.headers.get('content-range')
+    if(res.status!==206||range!=='bytes '+cursor+'-'+last+'/'+expected||bytes.byteLength!==last-cursor+1)throw Error('Incomplete mesh')
+    out.set(new Uint8Array(bytes),cursor);cursor=last+1;done=true
+   }catch(error){
+    if(attempt===2)throw error
+    await new Promise(resolve=>setTimeout(resolve,220*(attempt+1)))
+   }finally{clearTimeout(timer)}
+  }
+ }
+ return out.buffer
+}
+let modelPending=false
+async function requestNotebook(){
+ if(modelPending||laptopBytes||deviceUnavailable)return
+ modelPending=true
+ const keys=studioBoot.assets.keys
+ keys.src=mediaBase+'legends.webp'
+ const labels=keys.decode().catch(()=>{})
+ try{
+   const bytes=await streamGeometry('portable.bin',736793)
+   await Promise.race([labels,new Promise(resolve=>setTimeout(resolve,650))])
+   await readPortable(bytes)
+   invalidate()
+ }catch{modelPending=false;deviceUnavailable=true}
+}
+window.addEventListener('online',()=>{
+ if(!laptopBytes){deviceUnavailable=false;modelPending=false;requestNotebook()}
+ if(!venueData){loadingVenue=false;failedVenue=false;if(t>.5&&t<14.6)loadVenue()}
+})
+function fallbackSky(time){
+ const w=bg.width,h=bg.height
+ glow.save()
+ glow.fillStyle='#16091e';glow.fillRect(0,0,w,h)
+ glow.translate(w*(.42+.05*Math.sin(time*.31)),h*.42);glow.rotate(-.64+.09*Math.sin(time*.19));glow.scale(1,.41)
+ const spread=glow.createRadialGradient(0,0,0,0,0,w*.94)
+ for(const [x,c] of [[0,'#f491c1'],[.18,'#be568f'],[.43,'#832160'],[.72,'#421947'],[1,'#16091e']])spread.addColorStop(x,c)
+ glow.fillStyle=spread;glow.fillRect(-w*2,-h*4,w*4,h*8);glow.restore()
+}
+function fallbackDesk(box,at){
+ const canvas=el('standbyBook'),g=canvas.getContext('2d',{alpha:false})
+ const w=innerWidth,h=innerHeight,dpr=Math.min(1.8,devicePixelRatio)
+ const W=Math.round(w*dpr),H=Math.round(h*dpr)
+ if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+ g.setTransform(dpr,0,0,dpr,0,0)
+ const {x,y,w:a,h:b}=box
+ const grad=g.createRadialGradient(w*.5,y+b,1,w*.5,y+b,w*.71)
+ grad.addColorStop(0,'#433346');grad.addColorStop(.56,'#171321');grad.addColorStop(1,'#060509')
+ g.fillStyle=grad;g.fillRect(0,0,w,h)
+ rectPaint(g,x-a*.012,y-a*.012,a*1.024,b+a*.038,a*.029,'#090910','#767181',1)
+ const finish=g.createLinearGradient(x,y+b,x+a,y+b)
+ finish.addColorStop(0,'#a1a0b5');finish.addColorStop(.45,'#6b697c');finish.addColorStop(1,'#908894')
+ const top=y+b+a*.021
+ g.save();g.translate(x,top);g.scale(a,a)
+ g.beginPath();g.moveTo(-.012,0);g.lineTo(1.012,0);g.lineTo(1.086,.148);g.quadraticCurveTo(1.089,.161,1.058,.163);g.lineTo(-.058,.163);g.quadraticCurveTo(-.089,.16,-.086,.148);g.closePath()
+ g.fillStyle=finish;g.shadowColor='#01010b';g.shadowBlur=15;g.shadowOffsetY=7;g.fill();g.shadowBlur=g.shadowOffsetY=0
+ for(let j=0;j<6;j++){
+  const span=.81+.012*j
+  for(let k=0;k<15;k++)rectPaint(g,.5-span/2+span*k/15,.008+j*.013,span/15-.004,.011,.002,'#242334')
+ }
+ rectPaint(g,.255,.089,.49,.07,.004,'#575769','#342f40',.0012);g.restore()
+ bezel(g,x,y,a,b,a*.013,()=>g.drawImage(surfaceUI,353/1720*surfaceUI.width,20/920*surfaceUI.height,1014/1720*surfaceUI.width,596/920*surfaceUI.height,x,y,a,b))
+}
+
 const machine=el('device3d'),mist=el('skyFill'),blueHour=mist.getContext('2d',{alpha:false})
 let laptopBytes,deviceDraw,deviceUnavailable=false
 async function readPortable(bytes){
@@ -2018,7 +2098,19 @@ function makeComputer(gl){
  gl.uniform3fv(u.minimum,new Float32Array(raw,8,3))
  gl.uniform3fv(u.extent,new Float32Array(raw,20,3))
  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,studioBoot.assets.keys)
+ const legend=studioBoot.assets.keys
+ if(legend.complete&&legend.naturalWidth)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,legend)
+ else{
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]))
+  const lettering=gl.getParameter(gl.TEXTURE_BINDING_2D)
+  legend.addEventListener('load',()=>{
+   if(!gl.isTexture(lettering)||gl.isContextLost())return
+   const active=gl.getParameter(gl.ACTIVE_TEXTURE)
+   gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,lettering)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,legend)
+   gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(active);invalidate()
+  },{once:true})
+ }
  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1i(u.lettering,7)
  const af=gl.getExtension('EXT_texture_filter_anisotropic')
  if(af)gl.texParameterf(gl.TEXTURE_2D,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
@@ -2124,6 +2216,10 @@ function mountMachine(at,box,ms){
  const blur=reduce||at<launchTime||at>launchTime+.31?0:Math.min(1,passage.amount+.96*exitAmount)
  machine.style.filter=blur>0?'blur('+(blur*Math.min(18,innerWidth*.025))+'px)':''
  machine.style.transform=blur>0?'scale('+(1+blur*.07)+')':''
+ const standby=el('standbyBook')
+ const fallback=!real&&showCase&&dim>0
+ if(fallback)fallbackDesk(box,at)
+ show(standby,fallback?dim:0)
  show(machine,real?dim:0)
  show(mist,zoom)
  if(zoom>0){
@@ -2139,7 +2235,7 @@ function mountMachine(at,box,ms){
      deviceDraw({x:dx-(box.start.left-box.x)*mag,y:dy-(box.start.top-box.y)*mag,w:box.w*mag,h:box.h*mag},at)
    }
  }
- screenBay.classList.toggle('usingDevice',desk&&(real||zoom===1))
+ screenBay.classList.toggle('usingDevice',desk&&(real||fallback||zoom===1))
  if(at>=2.97&&at<8.44){
    if(real&&zoom>.001)drawUI.drawImage(machine,(innerWidth-box.ww)*.5*machine.width/innerWidth,(innerHeight-box.bayHeight)*.5*machine.height/innerHeight,box.ww*machine.width/innerWidth,box.bayHeight*machine.height/innerHeight,0,0,1720,920)
    if(zoom>0){
@@ -2379,7 +2475,7 @@ function renderReel(at,now){
    mountMachine(at,box,now)
  }else{
    screenBay.classList.remove('usingDevice')
-   show(machine,0);show(mist,0);machine.style.filter='';machine.style.transform=''
+   show(machine,0);show(el('standbyBook'),0);show(mist,0);machine.style.filter='';machine.style.transform=''
    if(i===4)tour(at,now)
    else if(i===5)viewNotes(at,now)
    else surfaceUI.hidden=true
@@ -2440,18 +2536,18 @@ function retainFrame(){
    return
  }
  widthOnScroll=innerWidth
- resetSnap()
+ contact=null
  sizeStory()
  heightOnScroll=innerHeight
  const progress=auto?t:goal
- scrollTo(0,duration()*fraction(progress))
+ writePosition(progress)
  invalidate()
 }
 function jump(n){
  resetSnap()
  auto=false
  editPoint=null;demoStop=Infinity
- goal=t=n;scrollTo(0,fraction(n)*duration())
+ goal=t=n;writePosition(n)
  if(n===0){started=performance.now();first=true}
  else first=false
  invalidate();if(!document.hidden)render(performance.now())
@@ -2692,7 +2788,7 @@ function toWall(){
  pick(12)
  jump(68.28)
 }
-el('explore').onclick=()=>{stop();goal=68.28;scrollTo({top:fraction(goal)*duration(),behavior:reduce?'instant':'smooth'})}
+el('explore').onclick=()=>scrollClosing(68.28)
 el('allArt').onclick=toWall
 const origins=el('origins'),groups=Array.from(origins.querySelectorAll('.sourceGroup'))
 const motionFrames=Array.from(el('motionStack').children).map(canvas=>canvas.getContext('2d',{alpha:false}))
@@ -2782,8 +2878,8 @@ function editColor(){
 warmth.addEventListener('pointerdown',()=>{
  stop()
  draggingColor=true
- goal=t
- scrollTo(0,fraction(t)*duration())
+ clearGlide()
+ writePosition(t)
 })
 for(const event of ['pointerup','pointercancel','blur'])warmth.addEventListener(event,()=>{draggingColor=false})
 warmth.addEventListener('lostpointercapture',()=>{draggingColor=false})
@@ -2942,14 +3038,18 @@ function stop(){
  if(auto){invalidate();pauseReel()}
  demoStop=Infinity;auto=false
 }
-function toggle(){resetSnap();if(auto){stop();return}if(t>=end-.1)jump(0);auto=true;invalidate()}
+function toggle(){
+ resetSnap()
+ if(auto){stop();writePosition(t);return}
+ if(t>=end-.1)jump(0)
+ auto=true;invalidate()
+}
 play.onclick=toggle;home.onclick=el('again').onclick=()=>jump(0)
 function scrollClosing(at){
  resetSnap()
  stop()
  if(reduce){jump(at);return}
- goal=at
- scrollTo({top:fraction(at)*duration(),behavior:'smooth'})
+ depart(at,at===68.28?1570:1280)
 }
 el('get').onclick=()=>t>storyStop?jump(storyStart-1.65):t>119.65?scrollClosing(118):jump(118)
 // One uninterrupted river, with one short passage visible at a time.
@@ -3043,134 +3143,205 @@ function scrollStory(now,lift){
  community.inert=exit<.65
 }
 
-// Only the sunset letter is paged. Each gesture chooses exactly one
-// sentence, retaining the continuous time track for autoplay and replay.
+// Each pair is a resting position on the existing artwork clock and the
+// duration of the move into it. A wheel/touch distance is never a timecode.
 const storyCount=linesOfStory.length
-const snappedIndex=at=>{
- if(at<storyStop-.02)return -1
- if(at>storyFinish+.02)return storyCount
- const clock=clamp((at-storyStop)/6.5)*readTime
+const sceneStops=[
+ [0,0],[2.365,1340],[3.159,1900],[3.403,740],[4.34,1170],[5.62,2140],
+ [5.89,740],[6.042,920],[6.30,570],[8.285,2900],
+ [9.53,1490],[10.08,1050],[10.84,1130],[11.72,1310],
+ [12.65,1610],[13.72,1850],[14.135,1240],[14.71,1470],
+ [15.09,570],[15.4,550],[15.68,550],[15.944,550],
+ [16.19,680],[16.84,1820],[17.20,710],[17.73,620],
+ [23.25,1540],[26.58,1110],[30.22,1200],[34.4,1300],
+ [42,1540],[57.65,2140],[63,900],[68.28,900],
+ [75.8,1190],[85.9,1240],[93.78,1220],[100.21,1430],
+ [106.8,1050],[111.8,700],[118,1110],
+ ...linesOfStory.map((_,i)=>[storyBeat(i),i===0?1140:395]),[end,1180]
+]
+let glide=null,storyLock=-1,contact=null,lastTick=-Infinity,lastSign=0
+let arrivalY=null,scrollTail=-Infinity,previousClientScroll=0
+const pending=[]
+function clearGlide(){
+ glide=null;pending.length=0;storyLock=-1;goal=t
+}
+function resetSnap(){
+ clearGlide()
+ contact=null;lastTick=scrollTail=-Infinity;lastSign=0
+}
+function writePosition(position){
+ arrivalY=Math.max(0,Math.min(duration(),fraction(position)*duration()))
+ previousClientScroll=arrivalY
+ if(Math.abs(scrollY-arrivalY)>.5)scrollTo({top:arrivalY,behavior:'instant'})
+}
+function nearestScene(pos){
  let i=0
- while(i<storyCount-1&&clock>=readingTimes[i+1])i++
+ while(i<sceneStops.length-1&&pos>(sceneStops[i][0]+sceneStops[i+1][0])*.5)i++
  return i
 }
-let lastWheel=-1000,directionOfWheel=0,distanceOfWheel=0,wheelTaken=false,touchStory=null
-let storyLock=-1,lockUntil=0
-const resetSnap=()=>{storyLock=-1;lockUntil=0;lastWheel=-1000;wheelTaken=false;touchStory=null}
-function storyTarget(index){
- return index<0?storyStart-1.65:index>=storyCount?end:storyBeat(index)
+// URLs can identify a moment within a scene. Treat any time on that
+// scene's plateau as its stop, instead of spending the next gesture there.
+function nextStop(pos,dir){
+ const clampIndex=i=>Math.max(0,Math.min(sceneStops.length-1,i))
+ if(pos>=storyStop&&pos<=storyFinish){
+   let i=0
+   while(i<storyCount-1&&readingTimes[i+1]<=readTime*(pos-storyStop)/6.5)i++
+   return clampIndex(sceneStops.length-storyCount-1+i+dir)
+ }
+ if(pos>=40.31&&pos<=49.75)return nearestScene(42)+dir
+ if(pos>81&&pos<91)return nearestScene(85.9)+dir
+ if(pos>=104.11&&pos<113.12)return nearestScene(pos<108.8?106.8:111.8)+dir
+ const i=nearestScene(pos),base=sceneStops[i][0]
+ const distance=Math.abs(pos-base),span=sceneStops[Math.min(i+1,sceneStops.length-1)][0]-sceneStops[Math.max(i-1,0)][0]
+ if(distance>Math.max(.028,span*.163)&&Math.sign(base-pos)===dir)return i
+ return clampIndex(i+dir)
 }
-function canPage(dir,dy){
- if(!reading||!studioBoot.started)return false
- if(plotPanel.open)return false
- if(goal>=storyStart-.015&&goal<=end)return true
- return dir>0&&(goal>=storyStart-1.85||scrollY+dy>=reading.top)
-}
-function pinStory(index){
- stop()
- goal=storyTarget(index)
- storyLock=goal;lockUntil=performance.now()+115
- scrollTo({top:fraction(goal)*duration(),behavior:'instant'})
+function depart(target,ms,arrivalIndex=-1){
+ if(target===t){goal=t;writePosition(t);invalidate();return}
+ const from=t
+ goal=target
+ const lastStory=target>=storyStop&&target<=storyFinish
+ storyLock=lastStory?target:-1
+ if(target>1.45){first=false;started=Math.min(started,performance.now()-5400)}
+ if(target>=102&&target<=114)pinnedAgent=null
+ if(target>=91&&target<=102){editPoint=null;draggingColor=false}
+ if(reduce){
+   t=goal;writePosition(t)
+   if(t===0){first=true;started=performance.now()-5400}
+   invalidate();return
+ }
+ glide={from,to:target,ms,elapsed:0,arrivalIndex}
+ writePosition(goal)
  invalidate()
 }
-function changeSentence(dir){
- const index=snappedIndex(goal)
- if(index===storyCount&&dir>0)return
- pinStory(index+dir)
+function plannedMove(i){
+ const target=sceneStops[i][0]
+ const upper=t<target?i:Math.min(i+1,sceneStops.length-1)
+ const span=upper?sceneStops[upper][0]-sceneStops[upper-1][0]:0
+ const portion=span>0?Math.min(1,Math.abs(target-t)/span):1
+ depart(target,Math.max(260,sceneStops[upper][1]*Math.sqrt(portion)),i)
 }
-function userPosition(at){
- if(storyLock>=0&&performance.now()<lockUntil&&Math.abs(at-storyLock)<=1.3){
-  if(Math.abs(at-storyLock)>.002)scrollTo({top:fraction(storyLock)*duration(),behavior:'instant'})
-  return storyLock
+function cue(dir){
+ if(!studioBoot.started||!reading)return
+ if(plotPanel.open)dismissPlot()
+ if(auto){stop();clearGlide()}
+ const at=pending.length?sceneStops[pending.at(-1)][0]:glide?glide.to:t
+ const index=nextStop(at,dir)
+ if(Math.abs(sceneStops[index][0]-at)<.0001){writePosition(goal);return}
+ if(glide){
+   if(dir!==Math.sign(glide.to-glide.from)){
+     if(pending.length){pending.pop();return}
+     const previous=glide.from
+     clearGlide()
+     const origin=nearestScene(previous)
+     // Reverse a partial sweep from its current position without a jump.
+     if(Math.abs(sceneStops[origin][0]-previous)<.03){plannedMove(origin);return}
+     plannedMove(index);return
+   }
+   pending.push(index)
+   return
  }
- // Native fling begun above the letter, including noncancelable wheel events.
- if(goal<storyStop-.02&&at>=storyStop){pinStory(0);return goal}
- if(at>=storyStop&&at<=storyFinish&&goal>=storyStop&&goal<=storyFinish&&Math.abs(at-goal)>.003){
-  const n=snappedIndex(goal)
-  pinStory(n+Math.sign(at-goal))
-  return goal
- }
- return at
+ stop()
+ plannedMove(index)
 }
-// A new wheel detent or a fresh acceleration is a new gesture. A long,
-// decaying trackpad tail must never extend the lock for the next gesture.
-let peak=0,previousMagnitude=0,low=Infinity,falling=false,acceptedAt=-1000
-function newImpulse(value,unit,now){
- const magnitude=Math.abs(value),dir=Math.sign(value)
- const gap=now-lastWheel,since=now-acceptedAt
- if(magnitude<.2)return false
- const reverse=dir!==directionOfWheel
- if(reverse&&magnitude<2&&gap<110)return false
- const discrete=unit!==0||(magnitude>=16&&Number.isInteger(magnitude)&&
-   (gap>=28&&previousMagnitude===magnitude||gap>35&&magnitude%40===0))
- const rise=falling&&magnitude>=Math.max(4,low*1.45,low+2.5)&&since>45
- const restart=reverse||discrete||gap>210||gap>=72&&magnitude>=3||rise
- if(restart){
-   wheelTaken=false
-   distanceOfWheel=peak=0
-   falling=false;low=Infinity
+function runGlide(dt){
+ if(!glide){t=goal;return}
+ const move=glide
+ const speed=pending.length?Math.min(3.5,1+pending.length*.65):1
+ move.elapsed=Math.min(move.ms,move.elapsed+dt*1000*speed)
+ const x=clamp(move.elapsed/move.ms)
+ // Keep a near-linear centre so the individual actions in a long scene
+ // retain their timing, with gentle acceleration at the two ends.
+ const k=.18
+ const eased=x<k?x*x/(2*k*(1-k)):x>1-k?1-(1-x)*(1-x)/(2*k*(1-k)):(x-k/2)/(1-k)
+ t=mix(move.from,move.to,eased)
+ if(x===1){
+   t=goal=move.to;glide=null
+   if(!t){first=true;started=performance.now()-5400}
+   if(pending.length)plannedMove(pending.shift())
  }
- lastWheel=now;directionOfWheel=dir
- previousMagnitude=magnitude;peak=Math.max(magnitude,peak)
- if(magnitude<=peak*.57){falling=true;low=Math.min(low,magnitude)}
- if(wheelTaken)return false
- distanceOfWheel+=magnitude
- if(!discrete&&distanceOfWheel<3)return false
- wheelTaken=true
- acceptedAt=now
- return true
+}
+function pinStory(i){
+ clearGlide();stop()
+ plannedMove(i>=storyCount?sceneStops.length-1:sceneStops.length-storyCount-1+Math.max(0,i))
+}
+function promptAction(element){
+ return element instanceof Element&&element.closest('select,textarea,[contenteditable="true"],[role="listbox"]')
+}
+function wheelBegin(event){
+ const stamp=event.timeStamp>0?event.timeStamp:performance.now()
+ const dir=Math.sign(event.deltaY)
+ const gap=stamp-lastTick
+ const begin=gap<0||gap>155||dir!==lastSign
+ lastTick=stamp;lastSign=dir
+ if(begin)return dir
+ return 0
 }
 addEventListener('wheel',event=>{
- if(event.ctrlKey||event.metaKey||Math.abs(event.deltaY)<=Math.abs(event.deltaX))return
- const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?innerHeight:1)
- const now=performance.now(),dir=Math.sign(delta)
- const atEdge=goal<storyStart&&wheelTaken&&dir===-1&&now-lastWheel<72
- if(!atEdge&&!canPage(dir,delta)){resetSnap();return}
+ if(event.ctrlKey||event.metaKey||event.altKey||promptAction(event.target))return
+ if(!event.deltaY||Math.abs(event.deltaY)<=Math.abs(event.deltaX))return
  if(event.cancelable)event.preventDefault()
- if(newImpulse(delta,event.deltaMode,now)){
-   if(atEdge){resetSnap();return}
-   changeSentence(dir)
- }
+ if(!studioBoot.started)return
+ const dir=wheelBegin(event)
+ scrollTail=performance.now()
+ if(dir)cue(dir)
 },{passive:false})
 addEventListener('touchstart',e=>{
- touchStory=e.touches.length===1&&goal>=storyStart-1.85&&!plotPanel.open?
-  {x:e.touches[0].clientX,y:e.touches[0].clientY,used:false}:null
+ contact=null
+ if(!studioBoot.started||e.touches.length!==1||promptAction(e.target))return
+ const p=e.touches[0]
+ contact={x:p.clientX,y:p.clientY,id:p.identifier,used:false,axis:null}
 },{passive:true})
-addEventListener('touchmove',e=>{
- if(!touchStory||e.touches.length!==1)return
- const dy=touchStory.y-e.touches[0].clientY,dx=touchStory.x-e.touches[0].clientX
- if(Math.abs(dy)<Math.abs(dx)||(!touchStory.used&&!canPage(Math.sign(dy),dy)))return
- if(e.cancelable)e.preventDefault()
- if(!touchStory.used&&Math.abs(dy)>=14){
-  touchStory.used=true
-  changeSentence(Math.sign(dy))
+function dragScene(e,end=false){
+ if(!contact)return
+ if(e.touches.length>1){contact=null;return}
+ const p=(end?e.changedTouches:e.touches)[0]
+ if(!p||p.identifier!==contact.id)return
+ const dy=contact.y-p.clientY,dx=contact.x-p.clientX
+ if(!contact.axis){
+  if(Math.max(Math.abs(dx),Math.abs(dy))<8)return
+  contact.axis=Math.abs(dy)>Math.abs(dx)?'y':'x'
  }
- if(touchStory.used)lockUntil=performance.now()+115
-},{passive:false})
-for(const ev of ['touchend','touchcancel'])addEventListener(ev,()=>{touchStory=null},{passive:true})
+ if(contact.axis!=='y')return
+ if(!end&&e.cancelable)e.preventDefault()
+ scrollTail=performance.now()
+ if(!contact.used){contact.used=true;cue(Math.sign(dy))}
+}
+addEventListener('touchmove',e=>dragScene(e),{passive:false,capture:true})
+addEventListener('touchend',e=>{dragScene(e,true);contact=null},{passive:true})
+addEventListener('touchcancel',()=>{contact=null},{passive:true})
+addEventListener('scroll',()=>{
+ if(!reading||!studioBoot.started||auto)return
+ if(innerHeight!==heightOnScroll&&!matchMedia('(pointer:coarse)').matches){retainFrame();return}
+ if(arrivalY!==null&&Math.abs(scrollY-arrivalY)<1.5){previousClientScroll=scrollY;return}
+ const now=performance.now(),gap=now-scrollTail,dir=Math.sign(scrollY-previousClientScroll)
+ previousClientScroll=scrollY
+ // Browser accessibility scrolling or a non-cancelable momentum tail.
+ if(gap>160&&!contact&&dir){scrollTail=now;cue(dir)}
+ else if(gap<=160||contact)scrollTail=now
+ writePosition(goal)
+},{passive:true})
 addEventListener('keydown',e=>{
- if(!['ArrowDown','PageDown','ArrowUp','PageUp'].includes(e.code)||e.altKey||e.metaKey||e.ctrlKey||e.target.closest('input,select,textarea,[role="listbox"]')||plotPanel.open)return
- const dir=e.code.endsWith('Down')?1:-1
- if(!canPage(dir,0))return
- e.preventDefault()
- if(!e.repeat)changeSentence(dir)
-})
-
-el('scroll').onclick=()=>scrollClosing(2.365)
-addEventListener('scroll',()=>{if(!reading||!studioBoot.started)return;if(innerHeight!==heightOnScroll&&!matchMedia('(pointer:coarse)').matches){retainFrame();return}if(!auto){goal=userPosition(fromScroll(clamp(scrollY/duration())));if(goal>1.45)first=false;invalidate()}},{passive:true})
-for(const type of ['wheel','touchstart','pointerdown'])addEventListener(type,e=>{if(type==='wheel'||!e.target.closest('button,a,input'))stop()},{passive:true})
-addEventListener('keydown',e=>{
- if(e.defaultPrevented||e.target.closest('button,a,input,select,textarea'))return
- if(e.code==='End'||e.code==='Home')resetSnap()
- if(e.code==='Space'){e.preventDefault();toggle();return}
+ if(!studioBoot.started||e.altKey||e.ctrlKey||e.metaKey||promptAction(e.target)||e.target.closest('input')||e.defaultPrevented)return
+ if(['PageDown','PageUp','ArrowDown','ArrowUp'].includes(e.code)){
+   e.preventDefault()
+   if(!e.repeat)cue(e.code.endsWith('Down')?1:-1)
+   return
+ }
+ if(e.target.closest('a,button'))return
+ if(e.code==='Home'||e.code==='End'){e.preventDefault();jump(e.code==='Home'?0:end);return}
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle();return}
  if(e.code==='ArrowRight'||e.code==='ArrowLeft'){
-  e.preventDefault();jump(bookmarks[Math.max(0,Math.min(chapters.length-1,lastChapter+(e.code==='ArrowRight'?1:-1)))]);return
+   if(plotPanel.open)return
+   e.preventDefault();jump(bookmarks[Math.max(0,Math.min(chapters.length-1,lastChapter+(e.code==='ArrowRight'?1:-1)))]);return
  }
- if(['ArrowDown','ArrowUp','Home','End','PageDown','PageUp','Escape'].includes(e.code))stop()
+ if(e.code==='Escape')stop()
 })
+el('scroll').onclick=()=>scrollClosing(sceneStops[1][0])
 
 function texture(time){
- if(!sky.naturalWidth||time===texture.last)return
+ if(!sky.complete||!sky.naturalWidth){fallbackSky(time);return}
+ if(time===texture.last)return
  texture.last=time
  const phase=(time*.26*48/(Math.PI*2)+2)%48
  for(let i=0;i<2;i++){
@@ -4159,8 +4330,8 @@ addEventListener('scroll',()=>{
  if(Math.abs(scrollY-inspectedAt)>1)dismissPlot()
  if(!auto)lastScrollAt=performance.now()
 },{passive:true})
-addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>0&&!e.ctrlKey)dismissPlot()},{passive:true})
-plotPanel.addEventListener('touchmove',dismissPlot,{passive:true})
+
+
 function openLarge(i){
  largeIndex=(i+26)%26;largeHover=null
  largeOrigin=performance.now();recentBeat=0
@@ -4436,16 +4607,10 @@ function tick(now){
  if(changed){
  if(auto){
   const rate=t>=peekTime&&t<featureAt?reelRate(t):t>=storyStop&&t<storyFinish?reading.rate:t>featureAt+3.7&&t<featureAt+18.5?.63:t>=featureAt+22.31&&t<featureAt+31.75?.54:1
-  if(!(first&&t===0&&!reduce&&now-started<5530)){goal=t=Math.min(end,t+dt*rate);scrollTo(0,fraction(t)*duration())}
+  if(!(first&&t===0&&!reduce&&now-started<5530)){goal=t=Math.min(end,t+dt*rate);writePosition(t)}
   if(t>=demoStop||t>=end)stop()
  }else{
-  let delta=goal-t
-  const inGallery=t>=featureAt+18.8&&t<=featureAt+38.5
-  const inFilm=t<featureAt&&goal<featureAt&&Math.abs(delta)<12
-  const step=delta*(1-Math.exp(-dt*(inFilm?16:inGallery?26:12)))
-  const railMove=t<storyStart&&!inGallery&&(t<3.3||t>17.8&&t<138.8)&&Math.abs(delta)<9
-  const next=inFilm?unbend(mix(stretch(t),stretch(goal),1-Math.exp(-dt*16)))-t:railMove?Math.sign(step)*Math.min(Math.abs(step),dt*(t<3.3?2.24:4.6)):step
-  t=reduce||Math.abs(delta)<.00008?goal:t+next
+  runGlide(dt)
  }
 
   render(now)
@@ -4466,14 +4631,15 @@ function openScene(){
  if(Object.hasOwn(anchors,name)){jump(anchors[name]);if(name==='avatar'&&!reduce){auto=true;demoStop=3.21}if(name==='unfold'&&!reduce){auto=true;demoStop=featureAt+39.85}if(name==='edit')demoStop=100.46;if((name==='edit'||name==='creative')&&!reduce)auto=true}
  else jump(0)
 }
-const bootModel=async()=>{
- if(studioBoot.assets.geometry===undefined){studioBoot.assets.finishGeometry=bootModel;return}
- try{await readPortable(studioBoot.assets.geometry)}catch(e){deviceUnavailable=true;console.warn(e.message)}
- studioBoot.assets.geometry=null;studioBoot.update('model')
-}
-bootModel()
-studioBoot.start(()=>{
+function replaceLogo(){
+ if(!fullMark.complete||!fullMark.naturalWidth)return
  for(const img of document.querySelectorAll('[data-logo],#openMark'))img.src=fullMark.src
+}
+fullMark.addEventListener('load',replaceLogo)
+studioBoot.start(()=>{
+ for(const img of document.querySelectorAll('[data-logo]'))img.src=markSource.src
+ replaceLogo()
+ requestNotebook()
  setLanguage(selectedLanguage)
  sizeStory()
  addEventListener('hashchange',openScene)

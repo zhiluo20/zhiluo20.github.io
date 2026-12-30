@@ -60,9 +60,9 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
  const epoch=performance.now()
  const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches
  let lastProgress=epoch
- const sizes={styles:80924,code:236241,icon:506118,sky:151770,keys:79308,model:736793}
+ const sizes={styles:81318,code:242636,icon:506118,sky:151770}
  const total=Object.values(sizes).reduce((a,b)=>a+b,0)
- const finished=new Set(),progress={},assets={geometry:undefined}
+ const finished=new Set(),progress={},assets={keys:new Image()}
  const deep=!!location.hash&&location.hash!=='#intro'
  const byId=id=>document.getElementById(id)
  let rendered=0,target=0,frame=0,failed=false,done=false,launch=null
@@ -142,18 +142,15 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
    }
    await img.decode()
   }catch{
-    try{img.src=path;await img.decode()}catch{return fail()}
+    try{img.src=path;await img.decode()}catch{update(key);return}
   }
   update(key)
  }
  load('icon','media/icon.webp')
  load('sky','media/afterglow.webp')
- load('keys','media/motion/legends.webp')
- fetch('media/motion/portable.bin').then(res=>{
-   if(!res.ok)throw Error('geometry')
-   return res.arrayBuffer()
- }).then(buf=>{assets.geometry=buf;update('model',.9)}).catch(()=>{assets.geometry=null}).finally(()=>{assets.finishGeometry?.()})
-
+ // The embedded app icon and live colour field are always available.
+ // An optional higher resolution image can still finish after the reveal.
+ setTimeout(()=>{update('icon');update('sky')},1600)
  return {assets,fail,update,started:false,
   start(callback){
    launch=()=>{this.started=true;callback()}
@@ -161,11 +158,11 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
   }}
 })()
 </script>
-<link rel="stylesheet" href="film.css?v=prism-j" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
+<link rel="stylesheet" href="film.css?v=scenes-3" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
 <link rel="license" href="uiverse-LICENSE.txt" title="UIverse · Galahhad">
 <link rel="author" href="sources.txt" title="素材来源">
 <link rel="license" href="liquidgl-LICENSE.txt" title="liquidGL · NaughtyDuk">
-<script defer src="film.js?v=prism-j" onerror="studioBoot.fail()"></script>
+<script defer src="film.js?v=scenes-3" onerror="studioBoot.fail()"></script>
 </head>
 <body>
 <div id="firstLight" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -193,7 +190,7 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
   <div id="camera">
    <div id="window"><canvas id="artwork" width="1600" height="900" aria-label="余晖 · 河畔灯光节"></canvas></div>
     <div id="reel" inert>
-      <canvas id="device3d" width="1" height="1" aria-hidden="true"></canvas><canvas id="skyFill" width="1" height="1" aria-hidden="true"></canvas>
+      <canvas id="standbyBook" width="1" height="1" aria-hidden="true"></canvas><canvas id="device3d" width="1" height="1" aria-hidden="true"></canvas><canvas id="skyFill" width="1" height="1" aria-hidden="true"></canvas>
       <div id="reelCaption"><h2 id="reelTitle"></h2><p id="reelLine"></p></div>
       <div id="screenBay">
 

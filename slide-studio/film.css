@@ -1229,3 +1229,10 @@ html:lang(en) #agentHistory .taskLine:last-child{top:520px}
  #bar :is(#play,#again){gap:4px;font-size:10.8px}
  #bar #copyright,#bar.with-caption #copyright{font-size:8.9px}
 }
+
+/* Native horizontal and pinch gestures are left intact. Vertical swipes
+   have one owner even when they begin over a gallery or an enlarged plot. */
+#film,#plotGallery,#plotWall,.floatPlot,#plotDialog,#largePlot,#glassPreview,#browsePlots{touch-action:pan-x pinch-zoom}
+#warmth{touch-action:none}
+
+#standbyBook{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
