@@ -60,7 +60,7 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
  const epoch=performance.now()
  const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches
  let lastProgress=epoch
- const sizes={styles:82617,code:255577,icon:506118,sky:151770}
+ const sizes={styles:83592,code:256690,icon:506118,sky:151770}
  const total=Object.values(sizes).reduce((a,b)=>a+b,0)
  const finished=new Set(),progress={},assets={keys:new Image()}
  const deep=!!location.hash&&location.hash!=='#intro'
@@ -160,11 +160,11 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
 </script>
 <link rel="preload" as="fetch" href="media/motion/portable.bin" crossorigin>
 <link rel="preload" as="font" href="media/fonts/studio-sans.woff2?v=2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="film.css?v=credit-2" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
+<link rel="stylesheet" href="film.css?v=drift-3" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
 <link rel="license" href="uiverse-LICENSE.txt" title="UIverse · Galahhad">
 <link rel="author" href="sources.txt" title="素材来源">
 <link rel="license" href="liquidgl-LICENSE.txt" title="liquidGL · NaughtyDuk">
-<script defer src="film.js?v=credit-2" onerror="studioBoot.fail()"></script>
+<script defer src="film.js?v=light-4" onerror="studioBoot.fail()"></script>
 </head>
 <body>
 <div id="firstLight" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">

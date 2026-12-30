@@ -1247,3 +1247,12 @@ html:lang(en) #agentHistory .taskLine:last-child{top:520px}
 #sourceMovie[hidden],#makingCredit[hidden]{display:none}
 #sourceClip{display:block;position:absolute;left:0;top:0;max-width:none;max-height:none;pointer-events:none;object-fit:fill;transform-origin:0 0}
 @media(max-height:560px) and (min-aspect-ratio:79/100){#makingCredit{width:80vh;top:66%}}
+/* The alpha mask fades the photos into the live sky, including every gutter. */
+#driftWall{position:absolute;inset:-3% 0;overflow:hidden;isolation:isolate;perspective:1200px;perspective-origin:50% 50%;background:none;pointer-events:auto;touch-action:pan-y pinch-zoom;
+-webkit-mask-image:radial-gradient(ellipse 64% 56% at 50% 50%,white 44%,#ffffffe3 63%,transparent 94%);
+mask-image:radial-gradient(ellipse 64% 56% at 50% 50%,white 44%,#ffffffe3 63%,transparent 94%)}
+#driftWall[hidden]{display:none}
+#driftPlane{position:absolute;top:50%;left:50%;width:1090px;height:0;transform-origin:50% 50%;transform-style:preserve-3d}
+#driftPlane>div{position:absolute;top:0;width:200px;transform-style:preserve-3d}
+#driftPlane img{position:absolute;left:0;display:block;width:200px;height:132px;object-fit:cover;border-radius:14px;background:transparent;box-shadow:0 1px 0 #fff4,inset 0 0 0 1px #fff4;transform-origin:center}
+@media(max-aspect-ratio:79/100){#driftWall{inset:-13% 0}}

@@ -2,6 +2,7 @@ Slide Studio · 创意中心
 
 React Bits · David Haz
 许可见 react-bits.txt
+Drift Wall   https://reactbits.dev/components/drift-wall
 Lightfall   https://reactbits.dev/backgrounds/lightfall
 Depth Carousel   https://reactbits.dev/components/depth-carousel
 Dark Veil   https://reactbits.dev/backgrounds/dark-veil
@@ -92,3 +93,20 @@ SIL Open Font License 1.1 · media/fonts/Sans-OFL.txt · media/fonts/Serif-OFL.t
 星雾 · LAVENDER — Tushti Sachdeva (Dribbble)
 龙藏体 — 龙藏体项目 / Long Cang (Google Fonts, SIL OFL 1.1)
 环形灯具摄影 / Circular light fixture — Kellen Riggin (Unsplash)
+
+Drift Wall · Default photo set · Lorem Picsum
+media/drift/1015.jpg   https://picsum.photos/id/1015/info
+media/drift/1025.jpg   https://picsum.photos/id/1025/info
+media/drift/1039.jpg   https://picsum.photos/id/1039/info
+media/drift/1043.jpg   https://picsum.photos/id/1043/info
+media/drift/1044.jpg   https://picsum.photos/id/1044/info
+media/drift/1050.jpg   https://picsum.photos/id/1050/info
+media/drift/106.jpg   https://picsum.photos/id/106/info
+media/drift/1062.jpg   https://picsum.photos/id/1062/info
+media/drift/1069.jpg   https://picsum.photos/id/1069/info
+media/drift/1074.jpg   https://picsum.photos/id/1074/info
+media/drift/1080.jpg   https://picsum.photos/id/1080/info
+media/drift/1084.jpg   https://picsum.photos/id/1084/info
+media/drift/110.jpg   https://picsum.photos/id/110/info
+media/drift/133.jpg   https://picsum.photos/id/133/info
+media/drift/164.jpg   https://picsum.photos/id/164/info

@@ -1604,15 +1604,46 @@ function* connectHall(binary){
  }
  textureSet('albedo',3);gl.flush();yield
  textureSet('surface',4);gl.flush();yield
- function lightFromScreen(){
+ // The projected slide changes at a cue. Interpolate the room tint and
+ // the small diffuse irradiance map together, independent of playback rate.
+ const incident=makeSurface(128,72),previousLight=makeSurface(128,72)
+ let tintNow=null,roomBlend=null
+ function lightFromScreen(ms,transition=false){
     illumination.drawImage(textureCanvas.canvas,0,0,128,72)
     const bytes=illumination.getImageData(0,0,128,72).data
     const avg=[0,0,0]
     for(let j=0;j<bytes.length;j+=4){avg[0]+=bytes[j];avg[1]+=bytes[j+1];avg[2]+=bytes[j+2]}
     for(let j=0;j<3;j++)avg[j]/=128*72*255
     const peak=Math.max(.16,...avg),brightness=Math.min(1,Math.sqrt(peak)*1.14)*.94/peak
-    gl.uniform3f(u.tint,avg[0]*brightness+.042,avg[1]*brightness+.060,avg[2]*brightness+.084)
-    upload(2,illumination.canvas)
+    const to=[avg[0]*brightness+.042,avg[1]*brightness+.060,avg[2]*brightness+.084]
+    if(transition&&!reduce&&tintNow){
+      previousLight.drawImage(incident.canvas,0,0)
+      roomBlend={start:ms,from:tintNow,to}
+    }else{
+      roomBlend=null
+      tintNow=to
+      gl.uniform3fv(u.tint,to)
+      incident.drawImage(illumination.canvas,0,0)
+      upload(2,illumination.canvas)
+    }
+ }
+ function updateBounce(ms){
+    if(!roomBlend)return
+    const {start,from,to}=roomBlend
+    const q=ramp(ms-start,0,850)
+    tintNow=from.map((c,j)=>mix(c,to[j],q))
+    gl.uniform3fv(u.tint,tintNow)
+    if(q===1){
+      roomBlend=null
+      incident.drawImage(illumination.canvas,0,0)
+      upload(2,illumination.canvas)
+      return
+    }
+    incident.drawImage(previousLight.canvas,0,0)
+    incident.globalAlpha=q
+    incident.drawImage(illumination.canvas,0,0)
+    incident.globalAlpha=1
+    upload(2,incident.canvas)
  }
  function paintLED(ms,front){
     if(front&&projection.querySelector('.skyPlane')){
@@ -1751,10 +1782,11 @@ function* connectHall(binary){
   const letter=english+'|'+fx.toFixed(4)+'|'+fy.toFixed(4)
   const fresh=width!==prevWidth||height!==prevHeight||monitorLanguage!==letter
   const pass=front<0?'ride':passage.scale.toFixed(6)+'/'+passage.amount.toFixed(5)
-  if((drawBook||!laptopBytes)&&!fresh&&previousShot===sec&&frontState===front&&pass===previousPass)return true
+  if(!roomBlend&&(drawBook||!laptopBytes)&&!fresh&&previousShot===sec&&frontState===front&&pass===previousPass)return true
   previousPass=pass
   if(!texStamp||frontState!==front||(front<0&&sec<12.8))paintLED(ms,front>=0)
-  if(!texStamp||frontState!==front){lightFromScreen();texStamp='ready'}
+  if(!texStamp||frontState!==front){lightFromScreen(ms,front>=0&&frontState>=0);texStamp='ready'}
+  updateBounce(ms)
   frontState=front
   if(monitorLanguage!==letter){
     const w=1632/fx,h=960/fy
@@ -3365,7 +3397,7 @@ function scrollStory(now,lift){
  if(live){
   const textAt=(!auto&&goal>=storyStop&&goal<=storyFinish&&storyLock===goal)?clamp((goal-storyStop)/6.5):progress
   linesAt(textAt*readTime,lift,exit,now)
-  if(front>=firstWork-2&&front<=firstWork+6&&typeof window.drawOriginStory!=='function')useScript('origin-story.js?v=2')
+  if(front>=firstWork-2&&front<=firstWork+6&&typeof window.drawOriginStory!=='function')useScript('origin-story.js?v=3')
   if(typeof window.drawOriginStory==='function')window.drawOriginStory(now,front-firstWork)
   // Stretch the last amber light across the author and attribution chapters.
   const sun=frames(progress,[[0,.06],[.32,.93],[.63,1.91],[.84,2.98],[1,3.98]])[0]
