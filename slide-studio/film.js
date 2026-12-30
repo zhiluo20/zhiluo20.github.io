@@ -1785,7 +1785,7 @@ function* connectHall(binary){
   if(!roomBlend&&(drawBook||!laptopBytes)&&!fresh&&previousShot===sec&&frontState===front&&pass===previousPass)return true
   previousPass=pass
   if(!texStamp||frontState!==front||(front<0&&sec<12.8))paintLED(ms,front>=0)
-  if(!texStamp||frontState!==front){lightFromScreen(ms,front>=0&&frontState>=0);texStamp='ready'}
+  if(!texStamp||frontState!==front){lightFromScreen(ms,!!texStamp);texStamp='ready'}
   updateBounce(ms)
   frontState=front
   if(monitorLanguage!==letter){

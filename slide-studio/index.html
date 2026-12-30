@@ -60,7 +60,7 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
  const epoch=performance.now()
  const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches
  let lastProgress=epoch
- const sizes={styles:83592,code:256690,icon:506118,sky:151770}
+ const sizes={styles:83592,code:256677,icon:506118,sky:151770}
  const total=Object.values(sizes).reduce((a,b)=>a+b,0)
  const finished=new Set(),progress={},assets={keys:new Image()}
  const deep=!!location.hash&&location.hash!=='#intro'
@@ -164,7 +164,7 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
 <link rel="license" href="uiverse-LICENSE.txt" title="UIverse · Galahhad">
 <link rel="author" href="sources.txt" title="素材来源">
 <link rel="license" href="liquidgl-LICENSE.txt" title="liquidGL · NaughtyDuk">
-<script defer src="film.js?v=light-4" onerror="studioBoot.fail()"></script>
+<script defer src="film.js?v=light-5" onerror="studioBoot.fail()"></script>
 </head>
 <body>
 <div id="firstLight" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
