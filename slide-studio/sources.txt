@@ -50,3 +50,30 @@ https://github.com/simple-icons/simple-icons/blob/11.15.0/icons/github.svg
 
 MCP · https://github.com/simple-icons/simple-icons/blob/develop/icons/modelcontextprotocol.svg
 Slide Studio MCP · https://github.com/zhiluo20/slide-studio-sdk/tree/main/adapters/mcp
+
+
+Slide Studio auditorium materials
+
+Source PBR textures by the artists of Poly Haven. Each asset is released under CC0 1.0.
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The app bundles the diffuse, OpenGL tangent normal and roughness JPEG maps at 1K from each set.
+
+Smooth Concrete Floor
+https://polyhaven.com/a/smooth_concrete_floor
+
+American Walnut Veneer
+https://polyhaven.com/a/american_walnut_veneer
+
+Fabric Leather 01
+https://polyhaven.com/a/fabric_leather_01
+
+Dirty Carpet
+https://polyhaven.com/a/dirty_carpet
+
+Galvanized Sheet Metal
+https://polyhaven.com/a/galvanized_sheet_metal
+
+Rough Linen
+https://polyhaven.com/a/rough_linen

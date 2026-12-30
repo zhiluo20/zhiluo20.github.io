@@ -113,12 +113,12 @@ const economical=matchMedia('(max-width: 840px), (pointer: coarse)').matches||na
 const uiArt={},glassPane=el('glassPane'),inkPane=el('promptPen'),ink=inkPane.getContext('2d')
 const surfaceUI=el('scrub'),drawUI=surfaceUI.getContext('2d',{alpha:false})
 const shortSide=economical?1032:1720
-let currentUI='',liveGlass,lastInkStamp='',modelLight=0
+let currentUI='',liveGlass
 function artwork(name){
  if(!uiArt[name]){
   const img=new Image()
   img.decoding='async'
-  img.onload=()=>{lastInkStamp='';currentUI='';invalidate()}
+  img.onload=()=>{currentUI='';invalidate()}
   img.onerror=()=>{if(!img.dataset.retry){img.dataset.retry='1';img.src=mediaBase+name+'.webp?retry=1'}}
   img.src=mediaBase+name+'.webp'
   uiArt[name]=img
@@ -127,11 +127,13 @@ function artwork(name){
 }
 function warmScene(at){
  if(at>.04&&at<6.3)artwork('prompt')
+ if(at>3.18&&at<3.94)artwork('gaze-5')
  if(at>1.5&&at<6.3)for(const key of ['models','picker','progress'])artwork(key)
- if(at>4.5&&at<9.3)for(const key of ['pages','third','last','final'])artwork(key)
- if(at>9.8&&at<16)for(const key of ['last','lectern','balcony','side','desk'])artwork(key)
- if(at>12.8&&at<21.7)for(const key of ['talk1','talk2','talk3','talk4','listen','phrase','recap','overview'])artwork(key)
- if(at>8.8&&at<14.6)loadVenue()
+ if(at>4.5&&at<9.3)for(const key of ['pages','third','last','final','talk1','lectern'])artwork(key)
+ if(at>9.8&&at<21.7)for(const key of ['last','lectern','talk1'])artwork(key)
+ if(at>10.6&&at<14.6)artwork('balcony')
+ if(at>12.8&&at<21.7)for(const key of ['talk1','phrase','overview'])artwork(key)
+ if(at>5.12&&at<14.6)loadVenue()
  // Prepare each large shader once, ahead of its first visible frame.
  if(at>4.05&&at<5.66&&!resultGL&&!resultUnavailable&&!warmScene.queued){
    warmScene.queued=true
@@ -252,9 +254,18 @@ function typeStrip(img,at,rect,thinking,fold,ms){
  const size=mix(130,247,thinking)*(1-.64*fold)
  const centerX=mix(80,677,thinking)-610*fold
  const centerY=mix(81,130,thinking)*(1-fold)+ht*.5*fold
- const pulse=reduce?1:1+.042*Math.sin(ms*.004)
+ const pulse=reduce?1:1+.055*(.5+.5*Math.sin(ms*.0032))*thinking
  const ballSize=size*pulse
- if(thinking<1)blit(2,15,201,130,130,centerX-ballSize/2,centerY-ballSize/2,ballSize/130,1-thinking)
+ if(thinking<1){
+   const smile=1-ramp(at,3.68,3.92),arrival=uiArt['gaze-5']
+   const frame=at<3.77?0:at<4.79?1:2
+   const ty=frame===2?199:325
+   if(smile&&arrival?.naturalWidth){
+     ink.globalAlpha=smile*(1-thinking)
+     ink.drawImage(arrival,5*208,3*208,208,208,centerX-ballSize*.5,centerY-ballSize*.5,ballSize,ballSize)
+   }
+   blit(frame,15,ty,130,130,centerX-ballSize/2,centerY-ballSize/2,ballSize/130,(1-thinking)*(arrival?.naturalWidth?1-smile:1))
+ }
  if(thinking>0){
   blit(3,554,9,247,247,centerX-ballSize/2,centerY-ballSize/2,ballSize/247,thinking)
   const k=1-.25*fold
@@ -298,88 +309,302 @@ function modelAndAgent(at,ms){
   drawUI.drawImage(bg,0,0,1720,920)
  }
  if(expand<1){
-  placeImage('docked')
-  placeImage('models',ramp(at,3.19,3.33))
-  const open=ramp(at,3.29,3.39)*(1-ramp(at,3.49,3.57))
-  if(open>0){
-   const img=artwork('picker')
-   if(img.naturalWidth){
-    drawUI.save();drawUI.beginPath();drawUI.roundRect(884,567-open*389,263,389*open,13);drawUI.clip()
-    drawUI.drawImage(img,0,0,1720,920);drawUI.restore()
-   }
-  }
+  notebookUI(at,ms,true)
   if(expand>0){drawUI.globalAlpha=expand;drawUI.drawImage(bg,0,0,1720,920);drawUI.globalAlpha=1}
  }
- if(fold>0)placeImage('progress',fold)
+ if(fold>0){
+   const g=drawUI
+   g.drawImage(studioBoot.assets.computer,0,0,1720,920)
+   slice(g,'progress',353,19,1014,93)
+   titleFrame(581,112,731,411)
+   bezel(g,395,124,120,68,7,()=>titleFrame(395,124,120,68))
+   const done=ramp(at,6.23,6.295)
+   slice(g,'progress',353,523,1014,93,353,523,done)
+   if(done<1){
+     const light=g.createRadialGradient(800,619,5,800,619,256)
+     light.addColorStop(0,'#499ee95e');light.addColorStop(1,'#338cff00')
+     g.globalAlpha=1-done;g.fillStyle=light;g.fillRect(465,467,720,149);g.globalAlpha=1
+   }
+   g.globalAlpha=1-fold;g.drawImage(bg,0,0,1720,920);g.globalAlpha=1
+ }
  if(at>=3.51&&at<6.30)setPanel(ms,at)
  else{show(glassPane,0);show(inkPane,0)}
 }
+// All component coordinates are expressed on the reference surfaces. Move
+// the selection, pages, tool popover and action row on one scroll timeline.
+function bezel(ctx,x,y,w,h,r,paint){
+ ctx.save()
+ ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.clip()
+ paint();ctx.restore()
+}
+function slice(ctx,key,sx,sy,w,h,x=sx,y=sy,alpha=1,dw=w,dh=h){
+ if(alpha<=0||dw<=0||dh<=0)return
+ const img=typeof key==='string'?artwork(key):key
+ if(!(img.naturalWidth||img.width&&img.getContext))return
+ const a=ctx.globalAlpha
+ ctx.globalAlpha=a*clamp(alpha)
+ ctx.drawImage(img,sx,sy,w,h,x,y,dw,dh)
+ ctx.globalAlpha=a
+}
+function label(ctx,text,x,y,size,weight=500,color='#fff',align='left'){
+ ctx.font=weight+' '+size+'px -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif'
+ ctx.textBaseline='middle';ctx.textAlign=align;ctx.fillStyle=color
+ ctx.fillText(text,x,y)
+}
+function titleFrame(x,y,w,h){
+ const g=drawUI
+ g.drawImage(bg,x,y,w,h)
+ g.fillStyle='rgba(9,2,19,.32)';g.fillRect(x,y,w,h)
+ label(g,english?'What’s next for':'下一代演示文稿',x+w*.5,y+h*.427,h*.114,600,'white','center')
+ label(g,english?'presentations?':'是什么样的？',x+w*.5,y+h*.569,h*.083,600,'#fac8eb','center')
+}
+function notebookUI(at,ms,menu){
+ const g=drawUI,mac=studioBoot.assets.computer
+ g.drawImage(mac,0,0,1720,920)
+ // Native chrome and the drawer belong to separate coordinate spaces.
+ const active=ramp(at,2.97,3.128)
+ if(active>0){
+   const extent=mix(39,461,active)
+   bezel(g,630,573,extent,40,20,()=>{
+     slice(g,'docked',806,573,53,40,630,573,1,extent,40)
+     const ready=ramp(at,3.11,3.162)
+     slice(g,'docked',630,573,43,40,630,573,ready)
+     if(extent>175){
+       const shown=ramp(extent,175,290)
+       slice(g,'docked',673,573,119,40,673,573,shown)
+       slice(g,'docked',979,573,112,40,630+extent-112,573,shown)
+     }
+   })
+   slice(g,'docked',1242,573,116,40,1242,573,active)
+ }
+ if(at>=3.115){
+   texture((ms-started)*.001)
+   titleFrame(581,112,731,411)
+   bezel(g,395,124,120,68,7,()=>titleFrame(395,124,120,68))
+ }
+ if(!menu)return
+ const attend=ramp(at,3.18,3.325)
+ const width=mix(461,576,attend),height=mix(40,110,attend)
+ bezel(g,860-width/2,613-height,width,height,21,()=>{
+   slice(g,'models',572,503,576,110,860-width/2,613-height,attend,width,height)
+ })
+ const open=ramp(at,3.28,3.38)*(1-ramp(at,3.475,3.57))
+ if(open>0)bezel(g,887,567-open*389,260,389*open,14,()=>{
+   slice(g,'picker',887,178,260,389,887,178+8*(1-open),open)
+ })
+}
+const slideNames=['余晖 · 河畔灯光节','金色倒影','落日沉江','水面等你']
+const slideNamesEN=['Afterglow · Light Festival','Golden reflections','Sunset on the river','Lights on the water']
+const notesCN=['欢迎来到《余晖》河畔灯光节，今晚的第一束光，来自天边。','请顺着那道金光望去，每一朵小浪都托着一片夕阳。','让我们静静看着，直到最后一线日光没入江心。','现在，请看向两岸，万家灯火正沿着水波向你走来。']
+const notesEN=['Welcome to Afterglow. Tonight’s first light comes from the horizon.','Follow that golden path. Each ripple carries a piece of the sun.','Watch in silence as the last sliver of daylight slips into the river.','Now look to both banks. Thousands of lights follow the ripples toward you.']
+const frameCuts=[[390,710,402,226],[399,106,357,201],[840,710,402,226],[399,106,357,201]]
+function slideImage(g,page,x,y,w,h){
+ const [u,v,a,b]=frameCuts[page]
+ const source=page===3?'lectern':'talk1'
+ if(artwork(source).naturalWidth)slice(g,source,u,v,a,b,x,y,1,w,h)
+ else slice(g,'last',395,124+92*page,120,67,x,y,1,w,h)
+}
 function drawBuild(at,ms,box){
+ const g=drawUI
  sizeUI(1720,920)
- const cues=[6.42,6.96,7.34,7.67,8.07]
- const page=at<cues[1]?0:at<cues[2]?1:at<cues[3]?2:at<cues[4]?3:0
- const base=at<6.42?'progress':at<7.34?'pages':at<7.67?'third':at<8.07?'last':'final'
- const appear=ramp(at,6.35,6.53)
- const snap=artwork(base)
- if(snap.naturalWidth&&currentUI!==base){
-  currentUI=base
-  placeImage(base)
+ const marks=[6.42,6.96,7.34,7.67,8.07]
+ const page=at<marks[1]?0:at<marks[2]?1:at<marks[3]?2:at<marks[4]?3:0
+ const appear=ramp(at,6.35,6.53),done=ramp(at,7.94,8.13)
+ const anchor=frames(at,[[6.865,0],[6.96,1],[7.245,1],[7.34,2],[7.575,2],[7.67,3],[7.99,3],[8.11,0]])[0]
+ texture((ms-started)*.001)
+ notebookUI(at,ms,false)
+ // Reuse the authentic toolbar glyphs, segmented controls and material samples.
+ slice(g,'progress',353,19,1014,93)
+ slice(g,'progress',353,523,1014,93,353,523,1-done)
+ slice(g,'last',353,523,1014,93,353,523,done)
+ if(at<6.55)titleFrame(581,112,731,411)
+ const x=395,y=124
+ slice(g,studioBoot.assets.computer,358,225,196,274)
+ slice(g,studioBoot.assets.computer,358,231,196,95,358,118)
+ for(let j=0;j<4;j++){
+   const pos=y+92*j,add=j===0?1:ramp(at,marks[j]-.19,marks[j]-.045)
+   if(!add)continue
+   g.save();g.globalAlpha=add;g.translate(0,(1-add)*18)
+   label(g,'0'+(j+1),374,pos+5,8.9,580,page===j?'#fff':'#b4bccf')
+   bezel(g,x,pos,120,67.6,7,()=>{
+    if(!j&&appear<1)titleFrame(x,pos,120,67.6)
+    g.globalAlpha*=j===0?appear:1
+    slideImage(g,j,x,pos,120,67.6)
+   })
+   const name=!j&&appear<.5?(english?'What’s next?':'下一代演示文稿是什么样的？'):(english?slideNamesEN:slideNames)[j]
+   label(g,name,395,pos+79,7.4,500,'#f4f5fb')
+   g.restore()
  }
- // The document, its list of thumbnails and the projected slide all use
- // the native 2380 × 1400 coordinates, including the selection edge.
- if(at<6.53){
-  placeImage('progress')
-  if(appear>0)placeImage('pages',appear)
+ g.save();g.lineWidth=1.7;g.strokeStyle='#338aff'
+ g.beginPath();g.roundRect(393.75,122.7+anchor*92,122.6,70.2,8);g.stroke()
+ g.restore()
+ slice(g,'progress',494,171,16,16,494,171+anchor*92)
+ const task=at<6.57?'progress':at<7.24?'pages':'third'
+ const complete=ramp(at,7.81,7.98)
+ if(complete<1){
+   slice(g,task,629,573,462,39,629,573,1-complete)
+   g.save()
+   const edge=632+454*clamp((at-6.30)/1.66)
+   g.globalAlpha=.54*(1-complete);g.fillStyle='#b1e2ff'
+   g.beginPath();g.roundRect(642,609,Math.max(.1,edge-642),1.4,.7);g.fill()
+   g.restore()
  }
- if(at>=6.42&&at<7.34&&snap.naturalWidth){
-  placeImage('pages')
-  const plate=artwork('progress')
-  if(plate.naturalWidth){
-
-   const edge=189+clamp((at-6.42)*4)*175+clamp((at-6.67)*4)*92+clamp((at-6.96)*4)*75
-   drawUI.drawImage(plate,352,edge,216,557-edge,352,edge,216,557-edge)
-  }
- }
+ if(complete>0)slice(g,'last',629,573,462,39,629,573,complete)
  if(appear>0){
-   const phase=frames(at,[[6.36,.08],[6.96,.96],[7.34,1.81],[7.67,2.9],[8.01,3.94],[8.08,3.94],[8.18,.18],[8.44,.24]])[0]
+   const phase=frames(at,[[6.36,.08],[6.96,.96],[7.34,1.81],[7.67,2.9],[7.97,3.94],[8.075,3.94],[8.18,.18],[8.44,.24]])[0]
    const b=box.start
    projection.style.transform='translate3d('+b.left+'px,'+b.top+'px,0) scale('+(b.width/1600)+')'
    show(projection,appear)
    if(riverAt(phase,ms,projection)){
-    const k='edit'+page+english
-    if(roomIndex!==k){resultArt.clearRect(0,0,1600,900);resultTitle(resultArt,page,1);roomIndex=k}
-   }
+     const k='edit'+page+english+':'+Math.round(anchor*500)
+     if(roomIndex!==k){
+       resultArt.clearRect(0,0,1600,900)
+       if(at<7.99){
+        const n=Math.floor(anchor)
+        resultTitle(resultArt,n,1-(anchor-n))
+        if(anchor>n)resultTitle(resultArt,n+1,anchor-n)
+       }else{
+        const turn=ramp(at,8.03,8.12)
+        resultTitle(resultArt,3,1-turn);resultTitle(resultArt,0,turn)
+       }
+       roomIndex=k
+     }
+     // Mirror the rendered slide, including its lettering, in the selected
+     // thumbnail. Do not advance the river clock a second time.
+     if(appear===1&&Math.abs(anchor-Math.round(anchor))<.001){
+       const i=Math.round(anchor),ty=124+92*i
+       const live=projection.querySelector('.skyPlane')
+       if(live)bezel(g,395,ty,120,67.6,7,()=>{
+         g.drawImage(live,395,ty,120,67.6)
+         g.drawImage(titleArt,395,ty,120,67.6)
+         slice(g,'progress',494,171,16,16,494,171+92*i)
+       })
+     }
+   }else slideImage(g,page,581,112,731,411)
  }else show(projection,0)
 }
-const speakerShots=[['lectern',0],['talk1',.56],['talk2',.84],['talk3',1.16],['talk4',1.48],['listen',1.85],['phrase',2.17],['recap',2.71],['overview',3.05]]
-function viewNotes(at,ms){
- const x=Math.max(0,at-14.6)
- sizeUI(1632,960)
- const step=Math.max(0,speakerShots.findLastIndex(c=>x>=c[1]))
- const key=speakerShots[step][0]
- const fade=step===0?1:ramp(x,speakerShots[step][1],speakerShots[step][1]+.098)
- if(currentUI!==key||fade<1||step===5||step===6){
-  if(step>0)placeImage(speakerShots[step-1][0],1,0,0,1632,960)
-  const picture=artwork(key)
-  if(picture.naturalWidth){
-    if(step===6){
-     const extent=ramp(x,2.17,2.58)
-     drawUI.save()
-     drawUI.beginPath();drawUI.rect(0,0,404+extent*953,960);drawUI.clip();placeImage('phrase',1,0,0,1632,960);drawUI.restore()
-    }else if(step>=7){
-     drawUI.save();drawUI.beginPath();drawUI.rect(0,0,1632,960);drawUI.clip()
-     placeImage(key,fade,24*(1-fade),0,1632,960);drawUI.restore()
-    }else placeImage(key,fade,0,(1-fade)*12,1632,960)
-    currentUI=fade===1?key:''
+function lines(g,txt,x,y,w,lineHeight,size,weight,color){
+ const en=english
+ let row=''
+ g.font=weight+' '+size+'px -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif'
+ for(const next of (en?txt.split(' '):Array.from(txt))){
+   const s=row+(row&&en?' ':'')+next
+   if(g.measureText(s).width>w&&row){label(g,row,x,y,size,weight,color);row=next;y+=lineHeight}
+   else row=s
+ }
+ if(row)label(g,row,x,y,size,weight,color)
+}
+// The lectern monitor and presenter share the same layout. Source controls
+// are sampled in their own bounds. The teleprompter and navigation are live.
+function speakerPanel(g,at,ms){
+ const side=ramp(at,15.95,16.19)
+ const record=ramp(at,16.15,16.34)*(1-ramp(at,17.01,17.23))
+ const replay=ramp(at,17.10,17.29)
+ const left=374-260*side
+ const seconds=Math.round(33+clamp((at-14.6)/3.4)*38)
+ const sequence=[3,0,1,2,3]
+ const stops=[14.6,14.96,15.25,15.55,15.84]
+ const n=Math.max(0,stops.findLastIndex(pos=>at>=pos))
+ const frame=sequence[n],last=sequence[Math.max(0,n-1)]
+ const turn=n?ramp(at,stops[n],stops[n]+.092):1
+ const titles=english?slideNamesEN:slideNames
+ g.fillStyle='#09080b';g.fillRect(0,0,1632,960)
+ slice(g,'lectern',0,0,374,960)
+ slice(g,'lectern',1258,0,374,960)
+ slice(g,'lectern',0,0,1632,33)
+ slice(g,'lectern',0,954,1632,6)
+ // Fill only the gap revealed when the two groups slide apart.
+ if(side)slice(g,'overview',1000,0,116,960,left+883,0,1,262*side+3,960)
+ g.save()
+ g.translate(left,33)
+ bezel(g,0,0,884,616,32,()=>{
+   slice(g,'lectern',374,33,884,616,0,0)
+   // Use a clean band of the same translucent surface beneath the text.
+   slice(g,'lectern',776,183,477,55,402,69,1,477,85)
+   slice(g,'lectern',395,337,380,12,21,274,1,380,30)
+   slice(g,'lectern',536,55,70,37,109,22)
+   label(g,Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),118,40,17.5,500,'#ecebee')
+   const page=(j,a,offset)=>{
+     if(a<=0)return
+     g.save();g.globalAlpha=a
+     bezel(g,24,73,358,201,8,()=>slideImage(g,j,24,73,358,201))
+     label(g,titles[j],24,291,13,610)
+     lines(g,(english?notesEN:notesCN)[j],404,91+offset,462,42,english?25:26.5,600,'#fff')
+     g.restore()
    }
+   if(turn<1)page(last,1-turn,-12*turn)
+   page(frame,turn,12*(1-turn))
+ })
+ for(const dir of [-1,1]){
+   const x=dir<0?0:451,y=633
+   const sx=dir<0?374:825
+   g.save();g.translate(x,y)
+   bezel(g,0,0,433,288,29,()=>{
+     slice(g,'lectern',sx,666,433,288,0,0)
+     slice(g,'lectern',1023,673,120,31,15,10,1,313,31)
+     label(g,dir<0?(english?'←  Previous':'←  上一页'):(english?'Next':'下一页'),15,27,16,570)
+
+     const thumb=(j,alpha)=>{
+       if(alpha<=0)return
+       g.save();g.globalAlpha=alpha
+       const exist=j>=0&&j<4
+       bezel(g,14,43,404,228,8,()=>{
+         if(exist)slideImage(g,j,14,43,404,228)
+         else{
+           g.fillStyle='#242328';g.fillRect(14,43,404,228)
+           label(g,dir<0?(english?'First slide':'已到首页'):(english?'Last slide':'已到末页'),216,157,13,510,'#a09fa5','center')
+         }
+       })
+       if(exist)label(g,(j+1)+' · '+titles[j],english?122:93,27,15,540,'#aaa7b3')
+       g.restore()
+     }
+     thumb(last+dir,1-turn);thumb(frame+dir,turn)
+   });g.restore()
  }
- if((step===5||step===6)&&fade>.96){
-  drawUI.fillStyle='#168dff'
-  for(let i=0;i<6;i++){
-    const h=12+25*(.5+.5*Math.sin(ms*.008+1.3*i))
-    drawUI.beginPath();drawUI.roundRect(268+8*i,478-h/2,4.2,h,3);drawUI.fill()
-  }
+ g.restore()
+ if(side){
+    g.save();g.translate(1116+(1-side)*530,33)
+    bezel(g,0,0,504,888,31,()=>{
+      slice(g,'overview',1116,33,504,888,0,0)
+      if(replay<1)slice(g,'phrase',1116,103,504,818,0,70,1-replay)
+      // Reveal the feedback one line at a time, retaining the real glyphs.
+      if(replay){
+        const count=Math.floor(14*clamp((at-17.235)/.45))
+        const height=[0,32,60,87,115,144,153,178,207,235,263,296,323,352,388][count]
+        if(height<385)slice(g,'overview',1161,693,350,124,30,213+height,1,438,385-height)
+        if(height>0)slice(g,'overview',1146,246,438,Math.min(height,385),30,213)
+      }
+    })
+    g.restore()
  }
+ if(record>0){
+   g.save();g.globalAlpha=record
+   g.fillStyle='rgba(0,0,0,.62)';g.fillRect(0,0,1632,960)
+   const w=1142.4,h=261.45,x=816-w/2,y=480-h/2
+   g.translate(0,12*(1-record))
+   g.beginPath();g.roundRect(x,y,w,h,25)
+   g.shadowColor='#4271d780';g.shadowBlur=72;g.fillStyle='#1e1e1f';g.fill()
+   g.shadowBlur=0;g.lineWidth=1.6;g.strokeStyle='#5778a9a6';g.stroke()
+   for(let j=0;j<6;j++){
+     const envelope=[.38,.74,1,.93,.71,.43][j]
+     const hh=9+envelope*(24+18*(.5+.5*Math.sin(ms*.012+j*1.24)))
+     g.beginPath();g.roundRect(x+51+11*j,480-hh/2,5.6,hh,3);g.fillStyle='#1889ff';g.fill()
+   }
+   const phrase=english?notesEN[3]:'现在请看向两岸万家灯火正沿着水波向你走来'
+   const heard=Math.floor(phrase.length*clamp((at-16.55)/.46))
+   const voice=heard?phrase.slice(0,heard):english?'Listening…':'正在收听'
+   label(g,voice,x+133,480,english?26:31,540)
+   g.restore()
+ }
+}
+function viewNotes(at,ms){
+ sizeUI(1632,960)
+ const step=at>=16.15&&at<17.23?ms:at
+ const tag=step+':'+english
+ if(currentUI===tag)return
+ if(!artwork('lectern').naturalWidth||!artwork('talk1').naturalWidth)return
+ speakerPanel(drawUI,at,ms)
+ currentUI=tag
 }
 
 const sceneView=el('walk3d')
@@ -394,9 +619,9 @@ layout(location=1) in vec3 nor;
 layout(location=2) in mat4 model;
 layout(location=6) in vec4 info;
 layout(location=7) in vec4 detail;
-uniform mat4 view;
+uniform mat4 cameraView;
 uniform float tm;
-out vec3 p,l,n;
+out vec3 p,l,worldNormal;
 flat out vec4 data;
 flat out vec2 extra;
 void main(){
@@ -409,127 +634,388 @@ void main(){
   float a=.22*sin(time*(.38+seed)+seed*381.);
   mat2 move=mat2(cos(a),-sin(a),sin(a),cos(a));
   obj.xz=move*obj.xz;normal.xz=move*normal.xz;
+  float b=.15*smoothstep(.72,1.,sin(time*.62+seed*71.));
+  mat2 tilt=mat2(cos(b),-sin(b),sin(b),cos(b));
+  obj.yz=tilt*obj.yz;normal.yz=tilt*normal.yz;
  }
  vec3 x=model[0].xyz,y=model[1].xyz,z=model[2].xyz;
  p=(model*vec4(obj,1.)).xyz;
- n=normalize(x*(normal.x/max(.00000000001,dot(x,x)))+y*(normal.y/max(.00000000001,dot(y,y)))+z*(normal.z/max(.00000000001,dot(z,z))));
- if(info.w==12.)p=model[3].xyz+view[1].xyz*l.x*length(x)+view[2].xyz*l.y*length(y);
+ worldNormal=normalize(x*(normal.x/max(.00000000001,dot(x,x)))+y*(normal.y/max(.00000000001,dot(y,y)))+z*(normal.z/max(.00000000001,dot(z,z))));
+ if(info.w==12.)p=model[3].xyz+cameraView[1].xyz*l.x*length(x)+cameraView[2].xyz*l.y*length(y);
  if(detail.y>0.){
   float breath=sin(time*(1.15+seed*.7)+seed*157.);
   float nod=smoothstep(.78,1.,sin(time*(.32+seed*.24)+seed*92.));
   p+=vec3(.025*sin(time*(.39+seed*.24)+33.*seed),breath*.008-nod*.029,.011*breath-nod*.045)*detail.y;
  }
- vec3 q=p-view[0].xyz;
- float d=dot(q,view[3].xyz);
- gl_Position=vec4(dot(q,view[1].xyz)*view[1].w,dot(q,view[2].xyz)*view[2].w+view[3].w*d,2.*(d-.06)*75./74.94-d,d);
+ vec3 q=p-cameraView[0].xyz;
+ float d=dot(q,cameraView[3].xyz);
+ gl_Position=vec4(dot(q,cameraView[1].xyz)*cameraView[1].w,dot(q,cameraView[2].xyz)*cameraView[2].w+cameraView[3].w*d,2.*(d-.06)*75./74.94-d,d);
  data=info;extra=detail.xz;
 }`
 const stageFS=`#version 300 es
 precision highp float;
-in vec3 p,l,n;
+precision highp sampler2DArray;
+in vec3 p,l,worldNormal;
 flat in vec4 data;
 flat in vec2 extra;
-uniform mat4 view;
-uniform sampler2D wall,laptop;
+uniform mat4 cameraView;
+uniform sampler2D wall,laptop,bounceMap;
+uniform sampler2DArray albedo,channels;
 uniform vec2 dims;
+uniform vec3 tint;
 uniform float tm;
 out vec4 color;
-float noise(vec2 q){vec3 r=fract(q.xyx*vec3(.1031,.103,.0973));r+=dot(r,r.yzx+33.33);return fract((r.x+r.y)*r.z);}
-float pool(vec2 q,vec2 spread){q/=spread;return exp(-dot(q,q));}
-float spec(vec3 N,vec3 V,vec3 L,float f){return pow(max(0.,dot(N,normalize(L+V))),f);}
-void main(){
- vec3 N=normalize(n),V=normalize(view[0].xyz-p);
- vec3 L=normalize(vec3(0.,5.25,-.1)-p);
- vec3 tint=vec3(.58,.29,.47);
- float light=max(0.,dot(N,L)),edge=pow(max(0.,1.-abs(dot(N,V))),2.5);
- vec3 base=data.rgb;
- float seed=extra.x,intensity=extra.y;
- int mat=int(data.a+.5);
- vec3 c=base*(.38+.53*light);
- float aspect=dims.x/dims.y;
- if(mat==1){
-  vec2 xy=vec2(p.x/16.+.5,(9.75-p.y)/9.);
-  c=texture(wall,clamp(xy,0.,1.)).rgb;
- }else if(mat==2){
-  if(N.y<.45)c=vec3(.011,.014,.027);
-  else{
-   vec2 xz=p.xz;
-   float stripe=pool(vec2(mod(p.x+1.17,2.34)-1.17,p.z-2.1),vec2(1.2,3.8));
-   float reflection=pool(vec2(p.x,p.z-1.7),vec2(7.4,4.9));
-   c=vec3(.18,.17,.216)+vec3(.088,.076,.1)*stripe+vec3(.212,.115,.184)*reflection;
-   c+=vec3(.45,.34,.20)*pool(xz-vec2(0.,4.),vec2(1.7,1.65));
-   c*=1.-.76*pool(xz-vec2(.14,4.27),vec2(.87,.35));
-   c+=.023*(noise(floor(xz*150.))-.5);
-  }
- }else if(mat==3){
-  float wash=exp(-.095*p.y*p.y-.08*(abs(p.x)-9.)*(abs(p.x)-9.));
-  c=vec3(.071,.064,.102)+vec3(.34,.22,.31)*exp(-.16*(abs(p.x)-7.9))*(.58+.42*light)+vec3(.3,.29,.4)*wash;
-  c*=.62+.38*smoothstep(0.,.15,1.-abs(l.x));
-  c+=vec3(.12,.11,.17)*spec(N,V,L,18.);
- }else if(mat==4){
-  float bars=.76+.15*cos(p.z*18.)+.05*cos(p.z*250.);
-  c=mix(vec3(.035,.029,.052),vec3(.28,.115,.148),light*.6+exp(-p.y*.27)*.38)*bars;
-  c+=vec3(.28,.127,.025)*pool(vec2(mod(p.z+2.51,5.58)-2.79,p.y-2.2),vec2(.6,1.9));
- }else if(mat==5){c=vec3(.019,.013,.031)+.016*light;
- }else if(mat==6){
-  c=vec3(.032,.031,.052)+vec3(.065,.048,.085)*max(0.,N.y)+tint*(light*.18+edge*.068);
-  c*=.7+.3*seed;
- }else if(mat==7||mat==8||mat==14||mat==15||mat==16){
-  float falloff=1.-smoothstep(7.,49.,p.z)*.62;
-  float key=max(0.,dot(N,normalize(vec3(-.34,1.,-.2))));
-  if(mat==8||mat==15){
-    c=base*vec3(.69,.51,.54)*(.086+.41*light+.20*key);
-    if(mat==8&&l.z<-.25){
-      c*=1.-.58*pool(vec2(abs(l.x)-.36,l.y-.04),vec2(.20,.07));
-      c*=1.-.52*pool(vec2(l.x,l.y+.38),vec2(.34,.058));
-    }
-  }else if(mat==14){
-    c=base*.18+.017+vec3(.18,.14,.18)*spec(N,V,L,14.)+vec3(.05,.043,.07)*key;
-  }else c=base*(.22+.33*light+.26*key)+tint*(.06*light+.09*edge);
-  c*=falloff;
- }else if(mat==9){
-   float shine=spec(N,V,L,13.);
-   c=vec3(.25,.205,.24)+base*(.62*max(0.,N.y)+.55*light)+vec3(.22,.13,.12)*shine;
-   c+=vec3(.14,.075,.12)*edge;
-   if(N.y>.78&&p.y>.96)c*=1.-.79*pool(p.xz-vec2(-.014,4.16),vec2(.205,.149));
- }else if(mat==10||mat==11){
-   c=base*intensity*(mat==10?1.12:.61);
- }else if(mat==12||mat==13){
-   float r=dot(l.xy,l.xy);
-   float a=exp(-r*12.)*.39+exp(-r*2.)*.115;
-   color=vec4(base*a*intensity,1.);return;
- }else if(mat==24||mat==25){c=base*(.3+light*.5)+edge*.08;
- }else if(mat==30){
-   float a=.22+.46*max(0.,N.y)+light*.35;
-   c=base*a+vec3(.075,.067,.084)*edge;
-   if(N.y>.8&&p.y<1.1){
-    vec2 q=vec2(p.x,p.z-4.14);
-    if(abs(q.x)<.145&&q.y>-.015&&q.y<.103){
-     vec2 f=abs(fract(q*vec2(48.,51.))-.5);
-     c=vec3(.045,.035,.056)+.033*step(.42,max(f.x,f.y));
-     c+=vec3(.26,.26,.37)*pool(vec2(f.x-.24,f.y-.22),vec2(.067,.05));
-     vec3 reflection=textureLod(laptop,vec2(.5-q.x*2.8,.98-(.105-q.y)*4.),4.5).rgb;
-     c+=reflection*(.24+q.y*1.42)+vec3(.016,.012,.026);
-    }
-    if(abs(q.x)<.079&&q.y<-.019)c*=.83;
-   }
- }else if(mat==31){
-   vec2 st=vec2(.5-.5*l.x,.5-.5*l.y);
-   st.y=.4695+(st.y-.5)*1.105;
-   if(any(lessThan(st,vec2(0.)))||any(greaterThan(st,vec2(1.))))c=vec3(.018);
-   else {
-     // The camera ends perpendicular to the display. Align texel centres
-     // to the same viewport as the next 2D frame, without a second image.
-     vec2 pixel=vec2(gl_FragCoord.x/dims.x,1.-gl_FragCoord.y/dims.y);
-     c=texture(laptop,mix(st,pixel,smoothstep(18.21,18.99,tm))).rgb;
-   }
- }else if(p.z>6.&&N.y>.8){
-   c=vec3(.036,.028,.049)+vec3(.063,.044,.073)*(1.-smoothstep(.8,1.35,abs(p.x)));
- }
- c*=1.-.22*dot((gl_FragCoord.xy/dims-.5),(gl_FragCoord.xy/dims-.5))*(1.-smoothstep(15.,19.,tm));
- c+=(noise(gl_FragCoord.xy)-.5)*.012;
- color=vec4(c,1.);
-}`
+#define saturate(x) clamp((x),0.,1.)
+vec3 notebook(vec2 uv){
+ vec2 pixel=vec2(gl_FragCoord.x/dims.x,1.-gl_FragCoord.y/dims.y);
+ uv.y=.4695+(uv.y-.5)*1.105;
+ if(uv.y<0.||uv.y>1.)return vec3(.017);
+ return texture(laptop,mix(uv,pixel,smoothstep(18.21,18.99,tm))).rgb;
+}
+float stageNoise(vec2 p) {
+vec3 p3 = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float poolOfLight(vec2 point, vec2 center, vec2 spread) {
+vec2 uv = (point - center) / spread;
+return exp(-dot(uv, uv));
+}
+struct StageMaterial {
+vec3 albedo;
+vec3 normal;
+float roughness;
+};
+float concrete=0.,walnut=1.,leather=2.,carpet=3.,galvanized=4.,linen=5.;
+StageMaterial materialAt(float finish, vec2 uv,vec3 normal, vec3 tangent, float relief){
+vec3 base=texture(albedo,vec3(uv,finish)).rgb;
+vec3 channel=texture(channels,vec3(uv,finish)).rgb;
+vec2 bump=(channel.rg*2.-1.)*relief;
+return StageMaterial(base,normalize(normal+tangent*bump.x+cross(normal,tangent)*bump.y),channel.b);
+}
+float coat(vec3 normal, vec3 view, vec3 incident, float roughness, float f0) {
+vec3 halfway = normalize(incident + view);
+float nv = max(0.01, dot(normal,view));
+float nl = max(0.0, dot(normal,incident));
+float nh = max(0.0, dot(normal,halfway));
+float a = roughness * roughness;
+float divisor = nh * nh * (a * a - 1.0) + 1.0;
+float distribution = a * a / max(0.00001, 3.14159265 * divisor * divisor);
+float k = (roughness + 1.) * (roughness + 1.) * 0.125;
+float visibility = 0.25 / (mix(nv,1.0,k) * mix(nl,1.0,k));
+float fresnel = f0 + (1. - f0) * pow(saturate(1. - dot(view, halfway)),5.0);
+return distribution * visibility * fresnel * nl;
+}
+vec3 stageLight(vec2 uv,float lod){return textureLod(bounceMap,uv,lod).rgb;}
+float luma(vec3 color){return dot(color,vec3(0.2126,0.7152,0.0722));}
+vec4 shade(){
+float material=floor(data.w+.5);
+vec3 n=normalize(worldNormal),eye=cameraView[0].xyz;
+vec3 view=normalize(eye-p),base=data.xyz;
+bool presenting=false;
+vec3 screen = normalize(vec3(0.,5.25,-0.1) - p);
+float light = max(0.0, dot(n, screen));
+float edge = pow(saturate(1. - abs(dot(n, view))), 2.5);
+float grain = stageNoise(gl_FragCoord.xy) - 0.5;
+float seed = extra.x;
+float strength = extra.y;
+vec3 c = base;
+float exposure=1.;
+switch (int(material)) {
+case 17: case 18: case 19: case 20: case 21: case 22: case 23: case 24: case 25: {
+vec3 q = l;
+vec3 ray = reflect(-view,n);
+vec3 key = normalize(vec3(-.35,1.,-.31));
+vec3 rim = vec3(.74,.80,1.0);
+vec3 honey = vec3(1.,.77,.52);
+float spec = coat(n,view,key,.39,.46);
+float t = .5+.5*dot(n,vec3(.5,.7,-.5));
+float edgeLight = smoothstep(.76,.98,abs(ray.y));
+float slope = dot(ray,vec3(.43,.53,.61));
+vec3 metalTone = mix(vec3(.153,.16,.198),vec3(.53,.53,.565),t);
+metalTone *= .79 + .14*slope + .05*ray.x;
+metalTone += rim * (.19*pow(saturate(1.-abs(dot(n,view))),3.)+.17*edgeLight);
+metalTone += honey*(.086*max(n.y,0.) + .06*spec);
+metalTone += grain*.014;
+if (material != 24.) {
+bool upright = (material==19. || material==18. || (material==17. && seed==2.) || (material==25. && p.y>1.092 && abs(p.x)<.20));
+vec2 st=upright ? q.xy:q.xz;
+vec2 shape=abs(st);
+vec2 d=(shape-1.0)*vec2(1.44,1.);
+float rad = (material==21.?.18:(material==19.?.031:.069));
+if (material==22.||material==20.)rad=.06;
+float roundEdge=length(max(d+rad,0.))+min(max(d.x+rad,d.y+rad),0.)-rad;
+if(roundEdge>0.) discard;
+if (material==17. || material==25.){
+float sheen=exp(-pow(abs(q.x*.35+.23+q.y*.14+ray.x*.48),2.)*19.);
+if (upright && q.z>.94) metalTone+=vec3(.076,.089,.124)*sheen+.043*q.y;
+if(!upright && n.y>.9)metalTone+=.035*abs(q.x)-.032*q.z;
+c=metalTone*(material==25.?1.37:.94);
+c+=smoothstep(-.013,0.,roundEdge)*(.17+.11*ray.x);
+if (material==17. && !upright && abs(n.y)<.6)c*=.73;
+}else if(material==18.){
+c=vec3(.03,.032,.04)+edge*.075+.041*edgeLight;
+c+=smoothstep(-.016,0.,roundEdge)*.072;
+}else if(material==19.) {
+vec2 uv=vec2(.5-q.x*.5,.5-q.y*.5);
+vec3 desktop=notebook(uv);
+float oblique=smoothstep(.025,.8,1.-abs(dot(n,view)));
+float distanceToGlass=length(p-eye);
+float shine=smoothstep(.42,.93,distanceToGlass);
+c=desktop*(1.+shine*.20-oblique*.22);
+c+=shine*vec3(.025,.041,.064)*(.24+oblique*1.6);
+c+=rim*.037*oblique*exp(-pow(abs(q.x*.58+q.y*.15-ray.x),2.)*4.);
+}else if(material==20.){
+c=metalTone*.90-.015;
+}else if(material==21.){
+float border=smoothstep(-.145,-.036,roundEdge);
+c=vec3(.07,.073,.092)+.04*edge+.025*slope+border*.06;
+vec2 letter=abs(st+vec2(.15,-.03));
+float g=step(letter.x,.11)*step(letter.y,.13);
+vec2 bar=abs(st+vec2(.08,.07));g+=step(bar.x,.17)*step(bar.y,.025);
+c+=.14*textureLod(laptop,vec2(.5-p.x*2.86,.85-(4.24-p.z)*3.5),4.).rgb; c+=.35*saturate(g)*smoothstep(.05,.28,abs(n.y))*smoothstep(.035,.35,1.-fwidth(q.x));
+}else if(material==23.){
+vec2 f=fract(vec2(st.x*9.,st.y*45.))-.5;
+c=metalTone*(.71-.39*(1.-smoothstep(.18,.28,length(f))));
+}else{c=vec3(.028,.029,.037)+.012*edge;}
+} else c=base*(1.+spec*.4)+.045*edge+rim*.033*edgeLight;
+break;
+}
+case 1: {
+vec2 uv = vec2(p.x / 16.0 + 0.5, (9.75 - p.y) / 9.0);
+c=texture(wall,uv).rgb;
+break;
+}
+case 2: {
+if (n.y < 0.5) return vec4(0.013,0.014,0.021,1.);
+StageMaterial stone = materialAt( concrete, p.xz / vec2(4.65,4.65),
+n, vec3(1.,0.,0.), 0.42);
+float value = clamp(luma(stone.albedo) * 3.73, 0.45, 1.7);
+float smoothness = saturate(1.16 - stone.roughness);
+vec3 ray = reflect(-view, stone.normal);
+vec3 hit = p + ray * (p.z / max(0.12, -ray.z));
+vec2 uv = vec2(hit.x / 16. + 0.5, (9.75 - hit.y) / 9.);
+float border = 1. - smoothstep(0.42,0.64,abs(uv.x - 0.5));
+float reflected = border * (1. - smoothstep(1.0,1.2,uv.y));
+vec3 reflection = stageLight( uv, 3.5 - smoothness * 2.6);
+vec2 mirrored = vec2(abs(p.x),p.z);
+vec3 bounced = stageLight( vec2(0.5 + p.x / 16.,0.8),4.2);
+vec3 side = mix(vec3(0.21,0.47,0.63),tint,0.7);
+float wash = poolOfLight(mirrored, vec2(9.33,0.94), vec2(1.64,2.17));
+float front = poolOfLight(p.xz,vec2(0.,2.1),vec2(9.5,4.1));
+vec3 neutral = vec3(0.11,0.125,0.15) * (0.48 + front);
+vec3 flood = (0.11 + 0.42 * smoothness) * bounced;
+vec3 grazing = mix(bounced,tint,0.48) * (0.19 + 0.29*front);
+float fresnel = pow(saturate(1. - abs(dot(stone.normal,view))),3.4);
+c = neutral + (flood + grazing) * border * exp(-p.z*0.4);
+c += reflection * reflected * (0.12 + smoothness * 0.51 + fresnel * 0.22);
+c += side * wash * (0.55 + 0.22 * smoothness);
+c *= 0.50 + 0.50*value;
+vec3 warm = vec3(1.,0.842,0.63);
+vec3 lamp = normalize(vec3(0.,10.5,4.15) - p);
+vec3 near = normalize(vec3(0.,8.4,0.55) - p);
+float spot = poolOfLight(p.xz, vec2(0.,4.16), vec2(1.49,0.87));
+float spill = poolOfLight(p.xz, vec2(0.,4.1), vec2(4.5,1.77));
+float rough = 0.33 + 0.40 * stone.roughness;
+c += warm * (0.49*spot + 0.085*spill) * (0.55 + 0.45*value) * dot(stone.normal,lamp);
+c += warm * coat(stone.normal,view,near,rough,0.095) * spot * 2.2;
+vec2 footprint = abs(p.xz - vec2(0.,4.15)) - vec2(0.48,0.245);
+float ao = smoothstep(-0.07,0.13,length(max(footprint,0.0)));
+float shade = poolOfLight(p.xz,vec2(0.,4.27),vec2(0.60,0.65));
+c *= (0.38 + 0.62 * ao) * (1. - 0.47*shade);
+c *= (1. - 0.6 * exp(-max(0.0,p.z) * 4.)) * (1. - 0.55*smoothstep(10.0,12.6,abs(p.x)));
+float maximum = max(c.x, max(c.y,c.z));
+if (maximum > 0.63) {
+float peak = 0.63 + 0.32*(1. - exp((0.63-maximum)*2.4));
+c *= peak/maximum;
+}
+c += grain * 0.007;
+break;
+}
+case 3: {
+StageMaterial facing = materialAt( galvanized, p.xy / 3.1, n, vec3(1.,0.,0.), 0.8);
+vec2 uv = vec2(p.x < 0. ? 0.055 : 0.945, saturate(1. - p.y / 10.0));
+vec3 reflected = stageLight( uv, 3.4);
+vec3 glow = mix(vec3(0.16,0.52,0.70),mix(tint,reflected,0.50),0.72);
+vec2 q = vec2(abs(p.x),p.y);
+float wash = poolOfLight(q,vec2(9.38,0.5),vec2(1.30,3.06));
+float cove = poolOfLight(q,vec2(8.22,5.8),vec2(0.82,4.8));
+float corner = smoothstep(0.95,1.0,abs(l.x));
+float grazing = exp(-abs(10.1-p.y)*3.8);
+vec3 lamp = normalize(vec3(sign(p.x)*9.25,0.2,1.15) - p);
+float sparkle = coat(facing.normal,view,lamp,0.47,0.32);
+float v = luma(facing.albedo);
+vec3 fill = reflected * (0.07 + 0.21*cove);
+c = (vec3(0.027,0.035,0.046) + fill + glow*(0.12 + 0.73*wash + 0.27*grazing));
+c += glow * (wash * sparkle + 0.11 * exp(-q.y*1.74));
+c *= (1.0 - 0.30*corner) * (0.88 + 0.105*sin(1.53*seed)) * (0.23 + 1.1*v);
+c *= 1.0 - 0.3*exp(-p.y*6.2);
+break;
+}
+case 4: {
+vec2 uv = vec2(p.y,abs(n.z) > 0.5 ? p.x : p.z) / vec2(5.1,2.2);
+StageMaterial wall = materialAt( walnut, uv, n, vec3(0.,1.,0.), 0.98);
+float stepHeight = max(1.0,(p.z-7.6)*0.25+1.2);
+float sconce = poolOfLight(vec2(l.z,p.y),vec2(0.,stepHeight),vec2(0.66,1.82));
+float cone = mod(seed,3.0) < 0.1 ? sconce : 0.;
+float gap = abs(fract(p.z * 7.0) - 0.5);
+float shadow = smoothstep(0.003,0.075 + min(0.14,fwidth(p.z)*4.),gap);
+float groove = mix(mix(0.32,1.0,shadow),0.95,smoothstep(0.017,0.076,fwidth(p.z)));
+vec3 grainColor = wall.albedo * vec3(1.39,1.05,0.87);
+float rimFalloff = smoothstep(0.45,0.86,p.y / 12.0);
+c = (0.041 + tint * (0.05 + 0.40 * exp(-0.172*max(p.z,0.0)))) * (0.56 + 0.56*rimFalloff);
+c += vec3(0.61,0.49,0.34) * cone * (0.42 + 0.41 * wall.roughness);
+c *= (0.22 + grainColor * 1.58) * groove;
+c *= 1.0 - 0.58 * smoothstep(0.965,1.0,abs(l.z));
+c += grain * 0.007;
+break;
+}
+case 5: {
+StageMaterial ceiling = materialAt( linen, p.xz / 1.6, n, vec3(1.,0.,0.),0.45);
+float baffle = smoothstep(0.94,0.99,cos(p.x*3.59));
+c = base * (0.14 + 0.052 * baffle) * (0.39 + luma(ceiling.albedo));
+c += tint * 0.034 * exp(-0.1*max(p.z,0.0));
+break;
+}
+case 6: {
+vec2 uv = vec2((l.x * 0.5 + 0.5)*0.83+0.11, 0.5-l.y*0.46);
+StageMaterial cover = materialAt( leather, uv,n,vec3(1.,0.,0.),0.51);
+float welt = smoothstep(0.8,0.94,l.y);
+vec3 cloth = mix(vec3(luma(cover.albedo)),cover.albedo,0.15);
+float gloss = saturate(1.10 - cover.roughness);
+float top = max(cover.normal.y,0.0);
+vec3 reflection = (tint + vec3(0.12,0.14,0.17)) * (0.14 + top * 0.72);
+c = base * (0.06 + 0.50 * light + 0.09 * top) * cloth * 3.1;
+c += reflection * gloss * (0.13 * edge + 0.17 * welt + 0.061 * top);
+c *= (0.46 + 0.54 * smoothstep(-0.3,0.88,l.y));
+c += grain * 0.005;
+break;
+}
+case 7:
+case 8:
+case 14:
+case 15:
+case 16: {
+vec3 q = l;
+float wrap = smoothstep(-0.47,0.74,dot(n,screen));
+float top = smoothstep(-0.15,0.83,n.y);
+float rim = smoothstep(-0.44,0.15,dot(n,screen)) * edge;
+float distanceFade = 1.0 / (1.0 + 0.029*max(p.z-8.0,0.0));
+vec3 lamp = tint * 0.67 + vec3(0.142,0.16,0.20);
+vec3 rimColor = lamp * distanceFade;
+vec3 indirect = vec3(0.028,0.035,0.047) + tint * (0.062 + 0.046 * top);
+vec3 key = mix(lamp,vec3(0.72,0.74,0.76),0.28) * distanceFade;
+vec3 fill = indirect + key * (0.18 * wrap + 0.40 * light);
+vec3 bounce = rimColor * rim * 0.56;
+float occlusion = 0.55 + 0.45*smoothstep(-1.0,0.7,q.y);
+if (material == 8. || material == 15.) {
+vec3 skin = base * fill;
+if (material == 8. && q.z < 0.) {
+float symmetry = abs(q.x);
+float eyeMask = poolOfLight(vec2(symmetry,q.y),vec2(0.415,0.015),vec2(0.235,0.068));
+float brow = poolOfLight(vec2(symmetry,q.y),vec2(0.40,0.145),vec2(0.28,0.065));
+float sockets = poolOfLight(vec2(symmetry,q.y),vec2(0.40,-0.012),vec2(0.28,0.16));
+float lips = poolOfLight(q.xy,vec2(0.,-0.59),vec2(0.31,0.056));
+float beard = smoothstep(0.40,0.69,-q.y)*step(0.78,sin(seed*147.0));
+float features = 1. - 0.74*eyeMask - 0.64*brow - 0.38*sockets - 0.42*lips - 0.38*beard;
+skin *= max(0.074,features);
+float nose = poolOfLight(q.xy, vec2(-0.025,-0.217),vec2(0.165,0.11));
+skin += key * (nose * 0.11);
+}
+c = skin + bounce*0.55;
+if (presenting && q.z < -0.55) {
+float screenFill = smoothstep(0.76,0.99,sin(seed*212.0 + 0.52 * (tm+110.)));
+c += vec3(0.064,0.108,0.18) * screenFill * max(0.0, -n.y);
+}
+} else if (material == 14.) {
+float streak = 0.74 + 0.26*sin(83.*q.x + 4.*sin(3.*q.y + seed*12.) + 18.*q.z);
+float crown = smoothstep(0.13,0.93,n.y);
+float sheen = pow(saturate(dot(n,normalize(screen + view + vec3(0.0,0.31,0.004)))),7.0);
+c = base * (fill + 0.06*crown) + bounce*0.94;
+c += (0.04 + 0.07*abs(sin(seed*55.))) * crown * rimColor * streak;
+c += 0.18*sheen*rimColor*streak;
+} else {
+vec2 uv = vec2(q.x*0.48+seed,q.y*0.63);
+StageMaterial fabric = materialAt(linen,uv,n,vec3(1.,0.,0.),0.52);
+float weave = 0.51 + 0.78*luma(fabric.albedo);
+float lapel = 1.;
+if (material == 16. && q.z < -0.42) {
+float dist = abs(abs(q.x) - q.y * 0.38);
+lapel = 1. - smoothstep(0.006,0.022,0.023-dist) * smoothstep(0.0,0.33,q.y)*0.62;
+if (abs(q.x) < (q.y - 0.2)*0.31) lapel *= 1.45;
+}
+float hems = 0.93 + 0.07*cos(q.y*16. + q.x*6. + 4.*seed);
+c = base * fill * weave * hems * lapel + bounce*0.49;
+c += top*rimColor*(0.055 + 0.15*(1.-fabric.roughness));
+c *= 1. - 0.63 * poolOfLight(q.xy,vec2(0.,0.92),vec2(0.37,0.28));
+}
+c *= occlusion;
+c += grain * 0.009;
+break;
+}
+case 9: {
+vec2 uv = p.xy + vec2(p.z,0.);
+StageMaterial metal = materialAt( galvanized, uv, n, vec3(1.,0.,0.),1.2);
+vec3 ray = reflect(-view,metal.normal);
+float bands = 0.28 + 0.19 * smoothstep(-0.4,0.75,ray.y) + 0.13*cos(ray.x*14.0);
+float spec = coat(metal.normal,view,normalize(vec3(1.,4.,2.)),0.24+metal.roughness,0.84);
+c = metal.albedo * (bands + (0.26 + 0.26 * light)*tint + 0.32*edge);
+c += 0.23*spec + 0.15*vec3(1.,0.84,0.68)*max(0.0,n.y);
+if (p.y>1.0 && n.y>0.45) {
+vec2 q=abs(p.xz-vec2(0.,4.128))-vec2(.177,.121);
+float shadow=1.-smoothstep(-0.003,0.017,length(max(q,0.0)));
+float ao=1.-smoothstep(-.005,.047,length(max(q-.004,0.)));
+c*=1.-.59*shadow-.25*ao;
+c*=1.-.24*poolOfLight(p.xz,vec2(.009,4.116),vec2(.19,.14));
+c*=1.-.46*exp(-distance(p.xz,vec2(.346,4.234))*24.);
+c+=vec3(.04,.053,.088)*exp(-abs(p.z-4.07)*8.)*exp(-abs(p.x)*6.);
+}
+break;
+}
+case 10: {
+float power = seed > 0. ? 0.42 + 0.18 * sin(seed * 65.0 + (tm+110.) * (0.44 + seed)) : 1.0;
+c = base * strength * power;
+if (seed > 0. && strength > 0.99) {
+vec2 uv = vec2(0.5 + l.x * 0.5, 0.5 - l.y * 0.5);
+c = 0.75 * stageLight(uv,3.6) + 0.15 * tint + 0.14*base;
+}
+if (presenting && seed > 0.) c = vec3(0.024,0.026,0.034);
+break;
+}
+case 11: c = mix(base, tint, 0.58) * strength; break;
+case 12: {
+float d = dot(l.xy,l.xy);
+float halo = 0.28*exp(-6.*d) + 0.82*exp(-44.*d) + 2.1*exp(-390.*d);
+return vec4(base * strength * halo * exposure,1.);
+}
+case 13: {
+float width = mix(0.94,0.046,saturate(l.y*0.5+0.5));
+float t = l.x / width;
+float glow = exp(-t*t*2.7) * smoothstep(-1.0,0.95,l.y);
+return vec4(base * strength * glow * exposure,1.);
+}
+default: {
+float top = max(n.y,0.0);
+c = base * (0.45 + light * 0.40 + top * 0.18);
+c += tint * 0.10 * light * exp(-0.13*abs(p.z));
+if (p.z > 6.0 && top>0.8) {
+StageMaterial rug = materialAt( carpet, p.xz / 1.46, n, vec3(1.,0.,0.),0.52);
+float density = luma(rug.albedo) * 4.7;
+float aisle = 1.0 - smoothstep(0.80,1.35,abs(p.x));
+float stair = 1. - 0.45*smoothstep(-0.23,0.99,l.z);
+c = (0.025 + aisle * 0.043 + tint * 0.118) * density * stair;
+c += aisle * tint * max(0.0, dot(screen,rug.normal)) * 0.062;
+float guide = poolOfLight(vec2(abs(p.x),l.z),vec2(0.96,-0.86),vec2(0.20,0.26));
+c += vec3(0.33,0.15,0.055)*guide;
+}
+c += grain * 0.008;
+break;
+}
+}
+return vec4(saturate(c),1.);
+}
+void main(){color=shade();}
+`
 function connectHall(binary){
  const gl=sceneView.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
  if(!gl)throw Error('WebGL2 unavailable')
@@ -541,7 +1027,7 @@ function connectHall(binary){
  }
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
  gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
- const u=Object.fromEntries(['wall','laptop','tm','view','dims'].map(k=>[k,gl.getUniformLocation(prog,k)]))
+ const u=Object.fromEntries(['wall','laptop','tm','cameraView','dims','bounceMap','channels','albedo','tint'].map(k=>[k,gl.getUniformLocation(prog,k)]))
  const sets=[]
  function part(v,indices,instances,kind){
   const vao=gl.createVertexArray()
@@ -568,49 +1054,172 @@ function connectHall(binary){
   const indices=new Uint16Array(binary,at,ni);at=(at+2*ni+3)&~3
   const objects=new Float32Array(binary,at,np*24);at+=np*96
   details.push({v,indices})
-  // Keep the podium intact. The distant seats have a lower tessellation.
-  if(k===1){
-    const seats=[],metal=[]
-    for(let j=0;j<np;j++)(objects[j*24+19]===6?seats:metal).push(...objects.subarray(24*j,24*(j+1)))
-    part(v,indices,new Float32Array(metal),k)
-    part(details[0].v,details[0].indices,new Float32Array(seats),k)
-  }else part(v,indices,objects,k)
+  part(v,indices,objects,k)
  }
  const computer=[]
  function plinth(x,y,z,w,h,d,r,c,m){
   const cs=Math.cos(r),sn=Math.sin(r)
-  computer.push(w/2,0,0,0,0,h/2*cs,h/2*sn,0,0,-d/2*sn,d/2*cs,0,x,y,z,1,...c,m,0,0,1,0)
+  computer.push(w/2,0,0,0,0,h/2*cs,h/2*sn,0,0,-d/2*sn,d/2*cs,0,x,y,z,1,...c,m,m===17&&r>0?2:0,0,1,0)
  }
- plinth(0,1.046,4.14,.354,.012,.242,-.08,[.41,.41,.44],30)
- plinth(0,1.17704,4.28676,.356,.239,.006,.315,[.24,.24,.26],30)
- plinth(0,1.17812,4.28348,.347,.22552,.0004,.315,[.02,.02,.02],31)
+ plinth(0,1.046,4.14,.354,.012,.242,-.08,[.41,.41,.44],17)
+ const deck=(x,z,w,d,h,id)=>plinth(x,1.052+z*.07991+h*.9968,4.14+z*.9968-h*.07991,w,.0015,d,-.08,[.31,.31,.35],id)
+ deck(0,.043,.293,.132,.001,22)
+ deck(0,-.068,.158,.095,.001,20)
+ for(const x of [-.16,.16])deck(x,.045,.021,.14,.001,23)
+ for(let j=0;j<6;j++){
+   const columns=[10,13,13,14,14,15][j],width=.284/columns
+   for(let k=0;k<columns;k++)deck((k+.5-columns/2)*width,-.010+j*.021,width-.00165,.018,.0028,21)
+ }
+ plinth(0,1.17704,4.28676,.356,.239,.006,.315,[.24,.24,.26],17)
+ plinth(0,1.17798,4.2838,.353,.234,.00034,.315,[.02,.02,.02],18)
+ plinth(0,1.17812,4.28348,.347,.22552,.0004,.315,[.02,.02,.02],19)
  part(details[0].v,details[0].indices,new Float32Array(computer),10)
  const path=new Float32Array(binary,at),view=new Float32Array(16)
- let texStamp='';const tex=[gl.createTexture(),gl.createTexture()]
+ let texStamp='';const tex=[gl.createTexture(),gl.createTexture(),gl.createTexture()]
  function upload(i,src){
    gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[i])
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-   gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1i(i?u.laptop:u.wall,i)
+   gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1i(i===2?u.bounceMap:i===1?u.laptop:u.wall,i)
  }
- const textureCanvas=makeSurface(1040,585)
+ const textureCanvas=makeSurface(1618,910), illumination=makeSurface(128,72)
+ const aniso=gl.getExtension('EXT_texture_filter_anisotropic')
+ function textureSet(key,slot){
+   const path=artwork(key)
+   gl.activeTexture(gl.TEXTURE0+slot)
+   const target=gl.TEXTURE_2D_ARRAY
+   gl.bindTexture(target,gl.createTexture())
+   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
+   gl.texImage3D(target,0,gl.RGBA8,512,512,6,0,gl.RGBA,gl.UNSIGNED_BYTE,path)
+   gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+   gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+   if(aniso)gl.texParameterf(target,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+   gl.generateMipmap(target)
+   gl.uniform1i(slot===3?u.albedo:u.channels,slot)
+ }
+ textureSet('albedo',3);textureSet('surface',4)
+ function lightFromScreen(){
+    illumination.drawImage(textureCanvas.canvas,0,0,128,72)
+    const bytes=illumination.getImageData(0,0,128,72).data
+    const avg=[0,0,0]
+    for(let j=0;j<bytes.length;j+=4){avg[0]+=bytes[j];avg[1]+=bytes[j+1];avg[2]+=bytes[j+2]}
+    for(let j=0;j<3;j++)avg[j]/=128*72*255
+    const peak=Math.max(.16,...avg),brightness=Math.min(1,Math.sqrt(peak)*1.14)*.94/peak
+    gl.uniform3f(u.tint,avg[0]*brightness+.042,avg[1]*brightness+.060,avg[2]*brightness+.084)
+    upload(2,illumination.canvas)
+ }
+ function paintLED(ms){
+    if(riverAt(4,ms,projection)){
+     const landscape=projection.querySelector('.skyPlane')
+     textureCanvas.drawImage(landscape,0,0,1618,910)
+     if(roomIndex!=='led'+english){
+       resultArt.clearRect(0,0,1600,900)
+       resultTitle(resultArt,3)
+       roomIndex='led'+english
+     }
+     textureCanvas.drawImage(titleArt,0,0,1618,910)
+    }else textureCanvas.drawImage(artwork('last'),581,112,730,411,0,0,1618,910)
+    upload(0,textureCanvas.canvas)
+ }
+
+ // The focal plane follows the display. Reject any foreground sample while
+ // integrating the defocus kernel so the keyboard never smears onto the lid.
+ const post=gl.createProgram()
+ for(const [stage,code] of [[gl.VERTEX_SHADER,`#version 300 es
+ out vec2 uv;
+ void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(uv*2.-1.,0.,1.);}`],[gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ in vec2 uv;
+ uniform sampler2D scene;
+ uniform highp sampler2D depth;
+ uniform float focus,aperture;
+ out vec4 pixel;
+ float distanceAt(vec2 q){float z=texture(depth,q).r;return 4.5/max(.0001,75.-z*74.94);}
+ void main(){
+   vec3 c=texture(scene,uv).rgb;
+   float error=max(0.,1.-focus/max(.001,distanceAt(uv)));
+   float blur=aperture*smoothstep(.18,.83,error);
+   if(blur>.001){
+     vec2 size=vec2(.0125,-.02125)*blur;
+     float weight=1.;
+     vec2 d=vec2(1.,0.);
+     const int count=${economical?16:32};
+     for(int j=0;j<count;j++){
+       d=mat2(-.737369,.67549,-.67549,-.737369)*d;
+       vec2 q=uv+d*size*sqrt((float(j)+.5)/float(count));
+       float len=distanceAt(q);
+       vec3 v=texture(scene,q).rgb;
+       float lit=smoothstep(.14,.48,max(v.x,max(v.y,v.z)));
+       float w=smoothstep(1.22,1.66,len/focus)*(1.+3.1*lit);
+       c+=v*w;weight+=w;
+     }
+     c=c/weight*(1.-.18*blur);
+   }
+   pixel=vec4(c,1.);
+ }`]]){
+   const obj=gl.createShader(stage);gl.shaderSource(obj,code);gl.compileShader(obj)
+   if(!gl.getShaderParameter(obj,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(obj))
+   gl.attachShader(post,obj)
+ }
+ gl.linkProgram(post)
+ if(!gl.getProgramParameter(post,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(post))
+ const lens=Object.fromEntries(['scene','depth','focus','aperture'].map(k=>[k,gl.getUniformLocation(post,k)]))
+ const depthPass=gl.createFramebuffer(),focusMaps=[gl.createTexture(),gl.createTexture()]
+ let depthWidth=-1
+ function prepareFocus(sec,w,h){
+   if(sec<=10.4||sec>=18.82)return false
+   gl.bindFramebuffer(gl.FRAMEBUFFER,depthPass)
+   if(depthWidth!==w){
+     for(let i=0;i<2;i++){
+       gl.activeTexture(gl.TEXTURE5+i)
+       gl.bindTexture(gl.TEXTURE_2D,focusMaps[i])
+       for(const param of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,param,gl.CLAMP_TO_EDGE)
+       for(const param of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,param,i?gl.NEAREST:gl.LINEAR)
+       gl.texImage2D(gl.TEXTURE_2D,0,i?gl.DEPTH_COMPONENT24:gl.RGBA8,w,h,0,i?gl.DEPTH_COMPONENT:gl.RGBA,i?gl.UNSIGNED_INT:gl.UNSIGNED_BYTE,null)
+       gl.framebufferTexture2D(gl.FRAMEBUFFER,i?gl.DEPTH_ATTACHMENT:gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,focusMaps[i],0)
+     }
+     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){gl.bindFramebuffer(gl.FRAMEBUFFER,null);return false}
+     depthWidth=w
+   }
+   return true
+ }
+ function composeFocus(sec,matrix){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null)
+   gl.useProgram(post);gl.disable(gl.DEPTH_TEST)
+   gl.uniform1i(lens.scene,5);gl.uniform1i(lens.depth,6)
+   gl.uniform1f(lens.focus,Math.hypot(matrix[0],matrix[1]-1.1770421,matrix[2]-4.2867556))
+   gl.uniform1f(lens.aperture,ramp(sec,10.4,14.6)*(1-ramp(sec,17.4,18.82)))
+   gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.enable(gl.DEPTH_TEST);gl.useProgram(prog)
+ }
+
+ const screenContent=makeSurface(1632,960)
+ let monitorLanguage=null
  let previousShot=-1,prevWidth=0
- return (sec,box)=>{
+ return (sec,box,ms)=>{
   const backdrop=artwork('last'),notes=artwork('lectern')
-  if(!notes.naturalWidth||!backdrop.naturalWidth)return false
+  if(!notes.naturalWidth||!backdrop.naturalWidth||!artwork('talk1').naturalWidth)return false
+  if(!texStamp||sec<12.8)paintLED(ms)
   if(!texStamp){
-   textureCanvas.drawImage(backdrop,581,112,730,411,0,0,1040,585)
-   upload(0,textureCanvas.canvas);upload(1,notes);texStamp='ready'
+   lightFromScreen()
+   texStamp='ready'
   }
-  const width=Math.min(economical?920:1430,Math.round(box.sw*devicePixelRatio)),height=Math.round(width/1.7)
-  if(previousShot===sec&&prevWidth===width)return true
+  if(monitorLanguage!==english){
+   speakerPanel(screenContent,14.6,ms)
+   upload(1,screenContent.canvas)
+   monitorLanguage=english
+   previousShot=-1
+  }
+  const width=Math.min(economical?1080:1960,Math.round(box.sw*Math.max(Math.min(devicePixelRatio,2),1.34))),height=Math.round(width/1.7)
+  if(previousShot===sec&&prevWidth===width&&sec>=12.8)return true
   if(sceneView.width!==width){sceneView.width=width;sceneView.height=height;gl.viewport(0,0,width,height)}
   previousShot=sec;prevWidth=width
   const f=Math.max(0,Math.min(1139.999,sec*60)),i=Math.floor(f)
   for(let k=0;k<16;k++)view[k]=mix(path[16*i+k],path[16*(i+1)+k],f-i)
-  gl.uniformMatrix4fv(u.view,false,view)
+  const focused=prepareFocus(sec,width,height)
+  gl.uniformMatrix4fv(u.cameraView,false,view)
   gl.uniform1f(u.tm,sec);gl.uniform2f(u.dims,width,height)
   gl.clearColor(.012,.017,.025,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   for(const set of sets){
@@ -623,11 +1232,13 @@ function connectHall(binary){
     gl.bindVertexArray(set.vao);gl.drawElementsInstanced(gl.TRIANGLES,set.count,gl.UNSIGNED_SHORT,0,set.num)
     gl.disable(gl.BLEND);gl.depthMask(true)
   }
+  if(focused)composeFocus(sec,view)
   return true
  }
 }
 function loadVenue(){
  if(loadingVenue||failedVenue||venueData)return
+ artwork('albedo');artwork('surface')
  loadingVenue=true
  fetch(mediaBase+'theatre.bin').then(r=>{if(!r.ok)throw Error('Theatre asset');return r.arrayBuffer()}).then(bytes=>{venueData=bytes;invalidate()}).catch(()=>{failedVenue=true;invalidate()})
 }
@@ -635,11 +1246,11 @@ sceneView.addEventListener('webglcontextlost',e=>{e.preventDefault();venueDraw=n
 sceneView.addEventListener('webglcontextrestored',()=>{venueDraw=null;failedVenue=false;invalidate()})
 function tour(at,ms){
  const sec=19*clamp((at-11.9)/2.7)
- if(venueData&&!venueDraw&&!failedVenue){
+ if(venueData&&!venueDraw&&!failedVenue&&artwork('surface').naturalWidth&&artwork('albedo').naturalWidth){
   try{venueDraw=connectHall(venueData)}catch(error){failedVenue=true;console.warn(error.message)}
  }
- const rendered=venueDraw&&!failedVenue&&venueDraw(sec,shotBounds)
- const entering=1-ramp(sec,0,.72)
+ const rendered=venueDraw&&!failedVenue&&venueDraw(sec,shotBounds,ms)
+ const entering=1-ramp(sec,0,.53)
  sceneView.hidden=!rendered
  if(rendered){
    surfaceUI.hidden=true
@@ -652,7 +1263,9 @@ function tour(at,ms){
    placeImage(known[i][0],1,0,0,1632,960)
    if(known[i+1])placeImage(known[i+1][0],ramp(sec,known[i][1],known[i+1][1]),0,0,1632,960)
  }
- if(entering>0){paintStage(ms,11.8999,shotBounds);show(theatre,entering);show(projection,entering)}
+ if(entering>0){
+   paintStage(ms,11.8999,shotBounds);show(theatre,entering);show(projection,entering)
+ }
 }
 
 const handoff=3.18,peekTime=2.16,launchTime=8.44,stageOpen=9.12
@@ -672,7 +1285,8 @@ const stillPhoto=path=>{
  photo.src=mediaBase+path+'.webp'
  return photo
 }
-let face=null,faceAtlas=null,dock=null,roomArt=[],finalPlate=null
+const face=studioBoot.assets.assistant
+let dock=null,roomArt=[],finalPlate=null
 const assistant=el('avatar'),avatarInk=assistant.getContext('2d')
 const curtain=el('peekMask'),desktopDock=el('dockArt'),theatre=el('venue'),projection=el('projection')
 const cueLabel=el('reelCaption')
@@ -682,8 +1296,13 @@ const titleArt=el('artwork')
 projection.appendChild(titleArt)
 function prelight(pos){
  if(pos<3.8){
-   if(!face){face=stillPhoto('agent-face');dock=stillPhoto('docked')}
-   if(!faceAtlas&&(pos>.02||performance.now()-started>1100))faceAtlas=stillPhoto('face')
+   dock??=artwork('docked')
+   if(pos>.02||performance.now()-started>700){
+     const q=clamp((pos-peekTime)/(handoff-peekTime)),page=Math.min(5,Math.floor(q*6.14))
+     artwork('gaze-'+page)
+     if(pos>1.1&&page<5)artwork('gaze-'+(page+1))
+     if(pos>1.8&&page<4)artwork('gaze-'+(page+2))
+   }
  }
  if(pos>=6.7&&pos<14.6&&!roomArt.length){
   roomArt=venueKeys.map(n=>stillPhoto('venue-'+n))
@@ -722,26 +1341,27 @@ function flyAssistant(pos,box,now){
  }else{
   ;[x,y,s,angle]=frames(u,[[4.74,.329,.83,.145,-7],[4.99,.295,.958,.105,5],[5.24,.295,.88,.146,-3],[5.51,.295,.963,.067,0],[5.66,.295,.949,.074,0],[5.98,.295,.962,.058,0]])
  }
- if(u>1.78&&u<2.55)x+=.026*(u<2.09?ramp(u,1.78,2.09):1-ramp(u,2.09,2.55))
- const crop=box.start.left+box.start.width
- const visibility=ramp(u,.04,.44)*(1-ramp(u,5.7,6.12))
- if(!visibility){show(curtain,0);return}
- const useFrames=faceAtlas?.naturalWidth>0
- const f=Math.min(143,u*24),idx=Math.floor(f),blend=f-idx
- if(assistStamp!==f||!useFrames){
-   avatarInk.clearRect(0,0,208,208)
-   if(useFrames){
-    // Blend adjoining poses in premultiplied space, preserving the soft alpha.
-    const paint=(i,v)=>{
-     if(v<=0)return
-     avatarInk.globalAlpha=v;avatarInk.drawImage(faceAtlas,i%12*208,Math.floor(i/12)*208,208,208,0,0,208,208)
-    }
-    avatarInk.globalCompositeOperation='lighter';paint(idx,1-blend);paint(idx+1,blend)
-    avatarInk.globalAlpha=1;avatarInk.globalCompositeOperation='source-over'
-    assistStamp=f
-   }else if(face?.naturalWidth)avatarInk.drawImage(face,0,0)
+ if(u>1.78&&u<2.55){
+   const margin=(innerWidth-box.w)/(2*box.w)
+   const clear=u<2.09?ramp(u,1.78,2.09):1-ramp(u,2.09,2.55)
+   x+=Math.min(.026,.006+margin*.22)*clear
+   s*=1-(margin<.058?.32:.16)*clear
  }
- const size=s*box.w*(reduce?1:1+.022*Math.sin(now*.0032))
+ const crop=box.start.left+box.start.width
+ const visibility=ramp(u,.04,.46)*(1-ramp(u,5.7,6.11))
+ if(!visibility){show(curtain,0);return}
+ // Each SwiftUI pose already contains the native gaze, blink, smile, falloff
+ // and breathing envelope. Keep it in one transparent layer at its own scale.
+ const frame=Math.min(143,Math.round(u*24))
+ const page=artwork('gaze-'+Math.floor(frame/24))
+ const stamp=page.naturalWidth?frame:-2
+ if(assistStamp!==stamp){
+   avatarInk.clearRect(0,0,208,208)
+   if(page.naturalWidth)avatarInk.drawImage(page,(frame%6)*208,Math.floor((frame%24)/6)*208,208,208,0,0,208,208)
+   else avatarInk.drawImage(face,0,0)
+   assistStamp=stamp
+ }
+ const size=s*box.w
  const cx=box.x+x*box.w,cy=box.y+y*box.h
  assistant.style.transform='translate3d('+cx+'px,'+cy+'px,0) translate(-50%,-50%) rotate('+angle+'deg) scale('+(size/208)+')'
  curtain.style.clipPath=u<2.09?'inset(0 0 0 '+crop+'px)':'none'
@@ -813,7 +1433,7 @@ function renderReel(at,now){
   const mac=studioBoot.assets.computer
   if(still.src!==mac.src)still.src=mac.src
   if(dock&&!desktopDock.src)desktopDock.src=dock.src
-  show(desktopDock,ramp(u,4.9,5.94))
+  show(desktopDock,0)
   flyAssistant(at,box,now)
  }else{
   show(curtain,0);show(desktopDock,0)
@@ -832,7 +1452,8 @@ function renderReel(at,now){
  if(changed){currentUI='';surfaceUI.style.opacity='1'}
  if(!(at>=3.51&&at<6.3)){show(glassPane,0);show(inkPane,0)}
  if(i!==4){sceneView.hidden=true;surfaceUI.style.opacity='1'}
- if(first||room){surfaceUI.hidden=true}
+ if(first&&at>=2.97){sizeUI(1720,920);notebookUI(at,now,false)}
+ else if(first||room){surfaceUI.hidden=true}
  else if(at<6.30)modelAndAgent(at,reduce?0:now)
  else if(i===2)drawBuild(at,now,box)
  else if(i===4)tour(at,now)
@@ -883,9 +1504,14 @@ function fromScroll(f){
  return end-7.15+7.15*(y-bottom)/ih
 }
 
-const duration=()=>document.documentElement.scrollHeight-innerHeight
-let heightOnScroll=innerHeight
+const duration=()=>document.documentElement.scrollHeight-heightOnScroll
+let heightOnScroll=innerHeight,widthOnScroll=innerWidth
 function retainFrame(){
+ if(widthOnScroll===innerWidth&&Math.abs(innerHeight-heightOnScroll)<165&&matchMedia('(pointer:coarse)').matches){
+   invalidate()
+   return
+ }
+ widthOnScroll=innerWidth
  resetSnap()
  sizeStory()
  heightOnScroll=innerHeight
@@ -1094,7 +1720,7 @@ function useScript(path){
 let assetPhase=0
 function upcomingAssets(sec){
  if(sec>3&&sec<38.3&&typeof chartMap==='undefined')useScript('media/regions.js')
- if(sec>21&&sec<74.6&&!poster.getAttribute('src'))poster.src='media/wall.jpg'
+ if(sec>17&&sec<74.6&&!poster.getAttribute('src'))poster.src='media/wall.jpg'
 
  if(sec>35&&sec<64.6&&!(assetPhase&1)){
    assetPhase|=1
@@ -1598,7 +2224,7 @@ addEventListener('keydown',e=>{
 })
 
 el('scroll').onclick=()=>scrollClosing(2.365)
-addEventListener('scroll',()=>{if(innerHeight!==heightOnScroll){retainFrame();return}if(!auto){goal=userPosition(fromScroll(clamp(scrollY/duration())));if(goal>1.45)first=false;invalidate()}},{passive:true})
+addEventListener('scroll',()=>{if(innerHeight!==heightOnScroll&&!matchMedia('(pointer:coarse)').matches){retainFrame();return}if(!auto){goal=userPosition(fromScroll(clamp(scrollY/duration())));if(goal>1.45)first=false;invalidate()}},{passive:true})
 for(const type of ['wheel','touchstart','pointerdown'])addEventListener(type,e=>{if(type==='wheel'||!e.target.closest('button,a,input'))stop()},{passive:true})
 addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.target.closest('button,a,input,select,textarea'))return
@@ -1862,7 +2488,7 @@ function makeSunset(){
    if(plane.parentNode!==target)target.prepend(plane)
    const isStage=target===projection
    const ratio=isStage?16/9:innerWidth/innerHeight
-   const nativeWidth=isStage?shotBounds.dest.width:innerWidth
+   const nativeWidth=isStage?Math.max(shotBounds.dest.width,economical?640:1080):innerWidth
    const scale=Math.min(devicePixelRatio,Math.sqrt((economical?560000:1040000)*ratio)/nativeWidth)
    const w=Math.max(8,Math.round(nativeWidth*scale)),h=Math.round(w/ratio)
    if(plane.width!==w||plane.height!==h){
@@ -2534,7 +3160,24 @@ float sq(float x){return exp(-x*x);}
   gl.uniform2f(uniforms.stepUV,1.2/480,1.2/264)
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
  }
- return {begin,draw,get composites(){return composites}}
+ let prepared=false
+ function prime(){
+   if(!composites||prepared||!poster.naturalWidth)return
+   prepared=true
+   const load=()=>{
+    if(document.hidden||t<featureAt+18||t>featureAt+meltEnd){prepared=false;return}
+    if(artTextures.has(poster))return
+    gl.activeTexture(gl.TEXTURE1)
+    try{
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,poster)
+     artTextures.set(poster,0)
+    }catch{composites=false}
+    gl.activeTexture(gl.TEXTURE0)
+   }
+   if(window.requestIdleCallback)requestIdleCallback(load,{timeout:460})
+   else setTimeout(load,100)
+ }
+ return {begin,draw,prime,get composites(){return composites}}
 }
 function createCrystal(id,fallback){
  const canvas=el(id)
@@ -2628,6 +3271,7 @@ function chartShow(ms,sec,iw,ih){
  if(!visible){chartOn=false;if(plotPanel.open)plotPanel.close();return}
  const layout=wallGeometry(iw,ih)
  if(glassPlots===undefined)glassPlots=createCrystal('crystalField',wall)
+ if(glassPlots)glassPlots.prime()
  if(!chartOn){
   chartOn=true;lastMove=ms;recentBeat=0
   for(const o of galleryTiles){o.on=false;o.hover=null}
@@ -2826,7 +3470,7 @@ function liveDrawing(){
  if(at>0&&at<meltEnd)return true
  if(feeding)return true
  if(at>73.04&&at<85.05&&weave&&!weaveFailed)return true
- return t<handoff||(t>=3.51&&t<11.9)||(t>=16.45&&t<17.31)
+ return t<handoff||(t>=3.51&&t<11.9)||(t>=16.15&&t<17.23)
 }
 // Bypass the editor, page chrome, chapter positioning and all nonparticipating
 // scenes while only the current illustration or material is changing.
@@ -2842,7 +3486,7 @@ function animateVisible(now){
    sampleAndCharts(now,innerWidth,innerHeight,frameWidth,frameHeight)
    return
  }
- if(sec<=0)render(now)
+ if(sec<=0){if(t>=3.51&&t<11.9)renderReel(t,now);else render(now)}
 }
 function tick(now){
  frameHandle=0
@@ -2881,7 +3525,7 @@ function tick(now){
 
 addEventListener('resize',retainFrame)
 for(const img of [markSource,sky,poster])img.addEventListener("load",()=>{invalidate()})
-const anchors={aisle:13.23,lectern:13.72,behind:14.15,tunnel:14.43,exit:14.598,hint:4.25,typing:5.16,send:5.67,thinking:5.89,forming:6.15,peek:2.365,fly:2.685,dock:3.13,avatar:1.92,enter:8.78,compose:2.365,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.25,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.91,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
+const anchors={menu:3.403,build2:7.12,transcript:16.91,recap:17.84,notes1:15.09,notes2:15.4,notes3:15.68,notes4:15.945,match:12.62473684,smile:3.045,blink:2.351,near:14.25184210526,aisle:13.23,lectern:13.72,behind:14.15,tunnel:14.43,exit:14.598,hint:4.25,typing:5.16,send:5.67,thinking:5.89,forming:6.15,peek:2.365,fly:2.685,dock:3.13,avatar:1.92,enter:8.78,compose:2.365,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.25,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.91,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
 function openScene(){
  const name=location.hash.slice(1)
  if(Object.hasOwn(anchors,name)){jump(anchors[name]);if(name==='avatar'&&!reduce){auto=true;demoStop=3.21}if(name==='unfold'&&!reduce){auto=true;demoStop=featureAt+39.85}if(name==='edit')demoStop=100.46;if((name==='edit'||name==='creative')&&!reduce)auto=true}
