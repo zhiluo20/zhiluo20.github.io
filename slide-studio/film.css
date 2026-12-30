@@ -1001,3 +1001,6 @@ html:lang(en) .projectActions a{white-space:nowrap}
  #reelTitle{font-size:min(7.75vw,5.4vh)}
  html:lang(en) #reelTitle{font-size:min(7.5vw,5.2vh)}
 }
+
+/* Story gesture area */
+#studioStory:not([inert]){touch-action:pan-x pinch-zoom}

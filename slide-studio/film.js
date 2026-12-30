@@ -164,6 +164,9 @@ function makePlayer(i){
  v.onplaying=()=>{s.blocked=false;revealMovie(s)}
  v.onseeked=()=>{if(s===reelFrame){if(!auto&&v.paused&&Math.abs(v.currentTime-s.wanted)>.14)seek();else revealMovie(s)}}
  v.onerror=()=>{if(s===reelFrame){s.blocked=true;updateRetry(s,true)}}
+ v.ontimeupdate=()=>{
+  if(i===cuts.length-1&&v.currentTime>=cuts[i][3]&&!v.paused){v.pause();if(!auto&&s===reelFrame)updateRetry(s,true)}
+ }
  v.onended=()=>{if(!auto&&s===reelFrame)updateRetry(s,true)}
  v.onwaiting=()=>{clearTimeout(s.waitTimer);s.waitTimer=setTimeout(()=>{if(s===reelFrame&&v.readyState<2)updateRetry(s,true)},3000)}
  v.src=clipURL(i)
@@ -191,7 +194,7 @@ playScene.onclick=()=>{
  if(!s)return
  stop();s.blocked=false;updateRetry(s,false)
  if(s.v.error){s.v.src=clipURL(s.i);s.v.load()}
- if(s.v.ended){s.wanted=0;s.v.currentTime=0}
+ if(s.v.ended||s.v.currentTime>=cuts[s.i][3]-.04){s.wanted=0;s.v.currentTime=0}
  runMovie(s)
 }
 let posterPreload
@@ -664,7 +667,7 @@ function linesAt(clock,lift,exit,now){
   front=i
   outgoing=keep===i?-1:keep
   opacityAtTurn=last(outgoing)
-  passageDuration=auto?1080:680
+  passageDuration=auto?1080:now-entered<380?195:350
   entered=before<0||reduce||keep===i?now-passageDuration:now
  }
  const q=clamp((now-entered)/passageDuration)
@@ -694,7 +697,8 @@ function scrollStory(now,lift){
  show(story,live?ramp(lift,0,.92):0)
  story.inert=lift<.62||exit>.45
  if(live){
-  linesAt(progress*readTime,lift,exit,now)
+  const textAt=(!auto&&goal>=storyStop&&goal<=storyFinish&&storyLock===goal)?clamp((goal-storyStop)/6.5):progress
+  linesAt(textAt*readTime,lift,exit,now)
   // Stretch the last amber light across the author and attribution chapters.
   const sun=frames(progress,[[0,.06],[.32,.93],[.63,1.91],[.84,2.98],[1,3.98]])[0]
   if((!reduce&&now-lastStoryPaint>40)||Math.abs(paintedSun-sun)>.004||lastStoryPaint<0){
@@ -734,7 +738,7 @@ function canPage(dir,dy){
 function pinStory(index){
  stop()
  goal=storyTarget(index)
- storyLock=goal;lockUntil=performance.now()+360
+ storyLock=goal;lockUntil=performance.now()+115
  scrollTo({top:fraction(goal)*duration(),behavior:'instant'})
  invalidate()
 }
@@ -744,26 +748,58 @@ function changeSentence(dir){
  pinStory(index+dir)
 }
 function userPosition(at){
- if(storyLock>=0&&performance.now()<lockUntil){
+ if(storyLock>=0&&performance.now()<lockUntil&&Math.abs(at-storyLock)<=1.3){
   if(Math.abs(at-storyLock)>.002)scrollTo({top:fraction(storyLock)*duration(),behavior:'instant'})
   return storyLock
  }
  // Native fling begun above the letter, including noncancelable wheel events.
  if(goal<storyStop-.02&&at>=storyStop){pinStory(0);return goal}
+ if(at>=storyStop&&at<=storyFinish&&goal>=storyStop&&goal<=storyFinish&&Math.abs(at-goal)>.003){
+  const n=snappedIndex(goal)
+  pinStory(n+Math.sign(at-goal))
+  return goal
+ }
  return at
+}
+// A new wheel detent or a fresh acceleration is a new gesture. A long,
+// decaying trackpad tail must never extend the lock for the next gesture.
+let peak=0,previousMagnitude=0,low=Infinity,falling=false,acceptedAt=-1000
+function newImpulse(value,unit,now){
+ const magnitude=Math.abs(value),dir=Math.sign(value)
+ const gap=now-lastWheel,since=now-acceptedAt
+ if(magnitude<.2)return false
+ const reverse=dir!==directionOfWheel
+ if(reverse&&magnitude<2&&gap<110)return false
+ const discrete=unit!==0||(magnitude>=16&&Number.isInteger(magnitude)&&
+   (gap>=28&&previousMagnitude===magnitude||gap>35&&magnitude%40===0))
+ const rise=falling&&magnitude>=Math.max(4,low*1.45,low+2.5)&&since>45
+ const restart=reverse||discrete||gap>210||gap>=72&&magnitude>=3||rise
+ if(restart){
+   wheelTaken=false
+   distanceOfWheel=peak=0
+   falling=false;low=Infinity
+ }
+ lastWheel=now;directionOfWheel=dir
+ previousMagnitude=magnitude;peak=Math.max(magnitude,peak)
+ if(magnitude<=peak*.57){falling=true;low=Math.min(low,magnitude)}
+ if(wheelTaken)return false
+ distanceOfWheel+=magnitude
+ if(!discrete&&distanceOfWheel<3)return false
+ wheelTaken=true
+ acceptedAt=now
+ return true
 }
 addEventListener('wheel',event=>{
  if(event.ctrlKey||event.metaKey||Math.abs(event.deltaY)<=Math.abs(event.deltaX))return
  const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?innerHeight:1)
  const now=performance.now(),dir=Math.sign(delta)
- if(now-lastWheel>185||dir!==directionOfWheel){wheelTaken=false;distanceOfWheel=0}
- if(!wheelTaken&&!canPage(dir,delta))return
- lastWheel=now;directionOfWheel=dir
+ const atEdge=goal<storyStart&&wheelTaken&&dir===-1&&now-lastWheel<72
+ if(!atEdge&&!canPage(dir,delta)){resetSnap();return}
  if(event.cancelable)event.preventDefault()
- if(wheelTaken){lockUntil=now+250;return}
- distanceOfWheel+=Math.abs(delta)
- if(distanceOfWheel<4)return
- wheelTaken=true;changeSentence(dir)
+ if(newImpulse(delta,event.deltaMode,now)){
+   if(atEdge){resetSnap();return}
+   changeSentence(dir)
+ }
 },{passive:false})
 addEventListener('touchstart',e=>{
  touchStory=e.touches.length===1&&goal>=storyStart-1.85&&!plotPanel.open?
@@ -774,11 +810,11 @@ addEventListener('touchmove',e=>{
  const dy=touchStory.y-e.touches[0].clientY,dx=touchStory.x-e.touches[0].clientX
  if(Math.abs(dy)<Math.abs(dx)||(!touchStory.used&&!canPage(Math.sign(dy),dy)))return
  if(e.cancelable)e.preventDefault()
- if(!touchStory.used&&Math.abs(dy)>=22){
+ if(!touchStory.used&&Math.abs(dy)>=14){
   touchStory.used=true
   changeSentence(Math.sign(dy))
  }
- if(touchStory.used)lockUntil=performance.now()+360
+ if(touchStory.used)lockUntil=performance.now()+115
 },{passive:false})
 for(const ev of ['touchend','touchcancel'])addEventListener(ev,()=>{touchStory=null},{passive:true})
 addEventListener('keydown',e=>{
