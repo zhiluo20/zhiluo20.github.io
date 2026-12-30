@@ -46,7 +46,7 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
  const page=document.documentElement
  page.classList.add('preparing')
  const epoch=performance.now()
- const sizes={styles:74132,code:227706,icon:506118,sky:151770,keys:79308,model:736793}
+ const sizes={styles:78661,code:233098,icon:506118,sky:151770,keys:79308,model:736793}
  const total=Object.values(sizes).reduce((a,b)=>a+b,0)
  const finished=new Set(),progress={},assets={geometry:undefined}
  const deep=!!location.hash&&location.hash!=='#intro'
@@ -143,11 +143,11 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
   }}
 })()
 </script>
-<link rel="stylesheet" href="film.css?v=site-r12" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
+<link rel="stylesheet" href="film.css?v=prism-d" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
 <link rel="license" href="uiverse-LICENSE.txt" title="UIverse · Galahhad">
 <link rel="author" href="sources.txt" title="素材来源">
 <link rel="license" href="liquidgl-LICENSE.txt" title="liquidGL · NaughtyDuk">
-<script defer src="film.js?v=site-r12" onerror="studioBoot.fail()"></script>
+<script defer src="film.js?v=prism-d" onerror="studioBoot.fail()"></script>
 </head>
 <body>
 <div id="firstLight" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -185,6 +185,20 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
  <div id="agentClip">
    <div id="agentLauncher"><strong></strong><div data-symbol="mic"></div><div data-symbol="clip"></div><i data-symbol="up"></i></div>
    <div id="agentDialog">
+<div id="agentHistory" hidden>
+ <div class="taskHead">
+  <b>Studio AI</b><i>•••</i><span><i data-symbol="shield"></i><span id="historyBypass"></span></span>
+  <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.8"><path d="M10 12h20m-20 3l10 13 10-13"/><circle cx="7" cy="10" r="4"/><circle cx="33" cy="10" r="4"/><circle cx="20" cy="31" r="4"/></svg>
+  <i data-symbol="puzzle"></i>
+  <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"><path d="M30 20v10a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5h10M17 24 35 5"/></svg>
+  <i data-symbol="history"></i><b>···</b><i data-symbol="chevron"></i>
+ </div>
+ <div id="historyRequest"></div>
+ <div class="taskLine"><b id="historyTime"></b><i data-symbol="chevron"></i></div>
+ <div class="taskLine"><span id="historyCount"></span><i data-symbol="chevron"></i></div>
+ <div class="taskLine"><span id="historyTask"></span><i data-symbol="chevron"></i></div>
+</div>
+
      <div id="agentInput"><span id="typedText"></span><i id="caret"></i><span id="completion"></span></div>
      <div id="dialogIcons"><i data-symbol="mic"></i><i data-symbol="history"></i></div>
      <div id="workingText"><i></i><i></i><i></i><span></span></div>

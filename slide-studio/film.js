@@ -160,44 +160,189 @@ function sizeUI(w,h){
  surfaceUI.hidden=false
 }
 
+// The supplied Refract lens is applied to the live scene texture. All type,
+// the avatar and controls are independent, unwarped foreground elements.
+function applySpring(pose, position, velocity, target, rate, delta) {
+    const offset = pose[position] - target;
+    const damped = rate * 0.81;
+    const frequency = rate * 0.58643;
+    const decay = Math.exp(-damped * delta);
+    const sine = Math.sin(frequency * delta);
+    const cosine = Math.cos(frequency * delta);
+    const tangent = (pose[velocity] + damped * offset) / frequency;
+    pose[position] = target + decay * (offset * cosine + tangent * sine);
+    pose[velocity] = decay * (pose[velocity] * cosine - (offset * frequency + damped * tangent) * sine);
+}
+
+
+const refractionPose={tx:0,ty:0,x:0,y:0,vx:0,vy:0,press:0,pressVelocity:0,down:0,stamp:-1,previous:-1,position:-1}
+function aimGlass(event,down=refractionPose.down){
+ if(t<2.97||t>=8.44)return
+ const r=shellClip.getBoundingClientRect()
+ const dx=(event.clientX-r.left)/r.width-.5,dy=(event.clientY-r.top)/r.height-.5
+ const reach=1-ramp(Math.max(Math.abs(dx),Math.abs(dy)),.54,1.3)
+ const pose=refractionPose
+ pose.tx=reach*dx;pose.ty=reach*dy;pose.down=down*reach;pose.stamp=performance.now()
+}
+addEventListener('pointermove',event=>aimGlass(event),{passive:true})
+addEventListener('pointerdown',event=>aimGlass(event,1),{passive:true})
+for(const name of ['pointerup','pointercancel','blur'])addEventListener(name,()=>{refractionPose.down=0},{passive:true})
 function composeLens(){
- const gl=glassPane.getContext('webgl',{alpha:true,antialias:false,depth:false,powerPreference:'low-power'})
+ const gl=glassPane.getContext('webgl',{alpha:true,antialias:false,depth:false,premultipliedAlpha:true,powerPreference:'low-power'})
  if(!gl)return null
- const program=gl.createProgram()
- for(const [kind,src] of [[gl.VERTEX_SHADER,'attribute vec2 xy;void main(){gl_Position=vec4(xy,0.,1.);}'],[gl.FRAGMENT_SHADER,"precision highp float;\nuniform sampler2D mesh;uniform float cornerRadius,tray;\nuniform vec2 resolution;\nuniform vec4 rect;\nuniform vec2 mouse;\nuniform float hover;\nuniform float clock;\nuniform float frame;\nuniform vec2 desktopSize;uniform float morph;\n\nvec4 lookup(sampler2D t,vec2 xy){return texture2D(t,xy/vec2(2380.,1944.));}\nvec3 sampleSky(vec2 uv){\n  return texture2D(mesh,clamp(uv,0.,1.)).rgb;\n}\n// Local panel measurements are in 2x recording pixels. Local y increases downwards.\nfloat fade2(float x){return exp(-x*x);}\nfloat sdBody(vec2 v,vec2 b,float r){\n  vec2 a=abs(v)-b+vec2(r);\n  return min(max(a.x,a.y),0.0)+length(max(a,vec2(0.0)))-r;\n}\nfloat insetButton(vec2 point,vec2 extent,float radius){\n  return 1.0-smoothstep(-1.15,.85,sdBody(point,extent,radius));\n}\n// Same mesh canvas, crop, falloff and vertical shading as the opening slide.\nvec3 dusk(vec2 uv,float clock,float softness,vec3 nativeColor){\n float r=length(uv-.5)*1.41421356;\n float edge=.070588*(1.-smoothstep(0.,.38,r))+.5843*clamp((r-.38)/.70,0.,1.);\n float shade=.13333*max(0.,1.-uv.y/.4)+.33333*max(0.,(uv.y-.4)/.6);\n vec3 tint=mix(vec3(.07451,.02745,.09804),vec3(.01569,0.,.03137),clamp(r/.38,0.,1.));\n return mix(nativeColor,tint,edge)*(1.-shade);\n}\n// Adapted from the WebGL shader in liquidGL 3.0.0, Copyright (c) NaughtyDuk.\n// MIT license in liquidgl-LICENSE.txt. Distances are expressed in the original\n// desktop recording's pixels. All registered surfaces share a fixed projection.\nvec3 lens(vec2 p,vec2 b,float r,float height){\n vec2 q=max(abs(p)-b+vec2(r),vec2(0.));\n vec2 radial=normalize(p+vec2(.00001));\n float diagonal=smoothstep(0.,max(1.,.5*r),min(q.x,q.y));\n vec2 corner=sign(p)*q/max(.00001,length(q));\n vec2 refractDir=normalize(mix(radial,corner,diagonal));\n float edgeDepth=max(0.,-sdBody(p,b,r));\n float span=2.*min(b.x,b.y);\n float bevel=clamp(.108*span,13.,58.);\n float edge=1.-smoothstep(0.,bevel,edgeDepth);\n float weighting=smoothstep(.15,.45,length(p)/span);\n float displacement=.007*edge+.084*pow(edge,10.);\n return vec3(refractDir,weighting*displacement*mix(963.,1200.,height));\n}\nvec3 specularLight(vec2 uv,float time){\n vec2 a=.5+.6*vec2(sin(.20*time),cos(.30*time));\n vec2 b=.5+.6*vec2(sin(1.5-.4*time),cos(.25*time-.5));\n float h=.1*(1.-smoothstep(0.,.4,length(uv-a)));\n h+=.08*(1.-smoothstep(0.,.5,length(uv-b)));\n return vec3(h);\n}\n// All positions below use the coordinate space of the native 2380 x 1400 movie.\n// Only the interior of the one persistent glass shell is allowed to hold controls.\nvec4 foldShape(float u){\n  float a=smoothstep(.105,.80,u);\n  float b=smoothstep(.10,.785,u);\n  vec2 size=mix(vec2(1354.,540.),vec2(1080.,88.),vec2(a,b));\n  return vec4(1190.,1387.+b-.5*size.y,size);\n}\nvec2 ballAt(float u){\n return vec2(-483.*smoothstep(.022,.755,u),mix(-141.,-.5,smoothstep(.039,.764,u)));\n}\nvec2 phraseAt(float u){\n return vec2(-314.*smoothstep(.319,.655,u),mix(2.,-.5,smoothstep(.38,.687,u)));\n}\nvec2 stopAt(vec2 size,float u) {\n float a=smoothstep(.045,.77,u);\n return size*.5-mix(vec2(70.,57.),vec2(46.,43.),a);\n}\nfloat foldRadius(float u){\n return mix(60.,44.,smoothstep(.13,.783,u));\n}\nfloat trayScale(float u){\n return 1.-smoothstep(.005,.375,u);\n}\nvec3 litShell(vec2 p,vec2 size,vec2 n,float z,float d,vec3 outside,vec3 bent,\n              float clock,vec2 mouse,float hover,float pixel,float fold){\n  float thick=max(smoothstep(242.,520.,size.y),step(0.000001,fold));\n  float inside=max(0.,-d);\n  float top=clamp(.5-p.y/size.y,0.,1.);\n  float rim=exp(-inside/6.5);\n  float fall=smoothstep(0.,.72,z/103.);\n  vec2 face=p/(size*.5);\n  vec2 point=p+.5*size;\n  float lensLight=.5+.5*dot(n,normalize(vec2(-.73,-.84)));\n  float swing=sin(clock*.61+face.x*1.87+face.y*.73);\n  vec2 spot=mouse-p;\n  float proximity=hover*exp(-length(spot)/277.);\n  vec2 ray=normalize(vec2(-.82+.23*swing,-.70+.13*cos(clock*.67))+.45*proximity*normalize(spot+vec2(.01,.01)));\n  float direct=dot(ray,n);\n  float lamp=pow(abs(direct),3.8);\n  float arc=pow(abs(direct),12.);\n  float strength=.117+.389*lamp+.54*arc+.44*proximity;\n  float sweep=fade2((face.x-.86*sin(.64*clock+1.4*face.y))/.23);\n  float lateral=fade2((face.y-.58*sin(.7*clock-1.5*face.x))/.54);\n  float angular=.5+.5*cos(2.65*face.x-1.75*face.y+clock*.42);\n  float streak=fade2((face.x-.76*sin(.52*clock))/.335);\n  vec3 edgeColor=mix(vec3(1.,.80,.94),vec3(.76,.88,1.),.5+.5*direct);\n  // Clear violet glass, mildly scattering in the centre and transparent at the rim.\n  float energy=dot(bent,vec3(.24,.62,.14));\n  vec3 filtered=bent*(.78-.055*thick)+vec3(.063,.062,.086);\n  filtered/=1.+1.54*max(0.,energy-.207);\n  filtered+=vec3(.022,.022,.03)*(top-.50);\n  filtered+=vec3(.016,.012,.031)*angular + .69*specularLight(p/size+.5,clock);\n  filtered+=.026*vec3(.93,.73,1.)*exp(-length(spot)/355.)*hover;\n  filtered=mix(filtered,bent*1.1+vec3(.008,.009,.021),min(1.,fall*.82));\n  float lensBand=exp(-inside/12.);\n  float highEdge=pow(abs(n.y),3.);\n  float slope=abs(n.x*n.y)*2.;\n  float glint=.19*sweep*highEdge+.13*lateral*(1.-highEdge);\n  float bounce=(.031+.067*lamp+.09*slope+.08*glint);\n  filtered+=bent*bounce*(.28+.71*angular)*lensBand;\n  // Preserve the soft cool cast from the working avatar without creating a horizontal divide.\n  vec2 focus=(p-ballAt(fold))/(vec2(265.,195.)*mix(1.,.42,smoothstep(.08,.76,fold)));\n  filtered+=thick*vec3(.018,.079,.169)*exp(-dot(focus,focus));\n  filtered+=thick*vec3(.008,.035,.092)*fade2((point.x-457.)/663.)*(1.-top);\n  vec2 tools=vec2(p.x*1354./size.x+677.,(point.y-size.y)/max(.001,trayScale(fold)));\n  float buttons=insetButton(tools-vec2(934.,-53.),vec2(33.,32.),32.);\n  buttons+=insetButton(tools-vec2(1072.,-53.),vec2(101.,31.),31.);\n  buttons+=insetButton(tools-vec2(1204.,-53.),vec2(28.,24.),13.);\n  buttons+=thick*insetButton(p-stopAt(size,fold),vec2(38.,38.),38.);\n  buttons+=thick*insetButton(p-phraseAt(fold),vec2(121.,33.),33.)*(1.-smoothstep(.36,.67,fold));\n  filtered+=vec3(.031,.027,.039)*buttons*tray;\n  // Back edge, narrow grazing reflection, and the second internal return.\n  float atten=1.-(.29+.13*angular)*fade2((inside-5.5)/5.67);\n  filtered*=atten;\n  float width=max(.94,pixel*.95);\n  float hair=fade2((inside-1.02)/width);\n  float inner=fade2((inside-3.12)/(width*1.12));\n  float band=fade2((inside-8.)/7.2);\n  \n  filtered+=edgeColor*.11*fade2((inside-12.)/4.7)*slope*arc;\n  filtered+=edgeColor*band*(.024+.142*lamp+.023*angular+.117*proximity+.28*glint);\n  filtered+=edgeColor*inner*(.027+.15*arc+.042*streak+.18*proximity+.26*glint);\n  filtered+=mix(edgeColor,vec3(1.),.70)*hair*(strength+.082*streak+.035*angular+1.37*glint);\n  filtered+=vec3(.040,.031,.074)*fade2(inside/21.)*(.26+.74*lensLight);\n  filtered+=vec3(.036,.021,.049)*proximity;\n  filtered+=.038*vec3(1.,.85,.92)*rim*top;\n  float shadow=sdBody(p-vec2(0.,20.),size*.5,foldRadius(fold));\n  float darkness=.24*exp(-max(shadow,0.)/49.)+.19*exp(-max(d,0.)/4.7);\n  vec3 outColor=outside*(1.-darkness)+edgeColor*.025*arc*exp(-abs(d)/8.);\n  return mix(filtered,outColor,smoothstep(-pixel*.58,pixel*.58,d));\n}\n\nvoid main(){\n  vec2 uv=vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y)/resolution;\n  vec2 unitUV=rect.zw/vec2(1354.,rect.w/rect.z*resolution.y/resolution.x*1354.);\n  vec2 size=rect.zw/unitUV;\n  vec2 p=(uv-rect.xy)/unitUV;\n  vec2 q=p+vec2(1190.,1117.);\n  vec3 desktop=vec3(vec2(1190.,700.)+(uv-.5)*vec2(2380.,1400.)/desktopSize,2380.*unitUV.x/desktopSize.x);\n  vec4 shape=foldShape(morph);\n  if(morph>0.){p=q-shape.xy;size=shape.zw;}\n  vec2 b=size*.5;\n  float radius=min(cornerRadius,size.y*.5);\n  float pixel=1./(unitUV.x*resolution.x);\n  float d=sdBody(p,b,radius);\n  vec2 wallUV=uv;\n  vec3 sky=dusk(wallUV,clock,0.,sampleSky(wallUV));\n  if(d>1.4*pixel){gl_FragColor=vec4(0.);return;}\n  float height=smoothstep(242.,520.,size.y);\n  vec3 curve=lens(p,b,radius,height);\n  vec2 inward=curve.xy*curve.z;\n  vec2 hit=uv-(p*(1.-1./1.13)-inward*.94)*unitUV;\n  vec2 chroma=inward*unitUV*.061;\n  vec3 middle=sampleSky(hit);\n  float soft=(1.-smoothstep(0.,55.,curve.z))*.57;\n  vec2 blur=unitUV*vec2(15.,14.)*soft;\n  vec3 diffuse=(sampleSky(hit+blur)+sampleSky(hit-blur)+sampleSky(hit+vec2(blur.x,-blur.y))+sampleSky(hit-vec2(blur.x,-blur.y)))*.25;\n  vec3 c=dusk(hit,clock,soft,mix(middle,diffuse,soft*.82));\n  if(curve.z>.07){\n    vec3 a=dusk(hit+chroma,clock,soft,sampleSky(hit+chroma));\n    vec3 z=dusk(hit-chroma,clock,soft,sampleSky(hit-chroma));\n    c=vec3(a.r,c.g,z.b);\n  }\n  vec3 surface=litShell(p,size,curve.xy,curve.z,d,sky,c,clock,(mouse-rect.xy)/unitUV,hover,pixel,morph);\n\n  float alpha=1.-smoothstep(-pixel*.7,pixel*.7,d);gl_FragColor=vec4(surface*alpha,alpha);\n}\n"]]){
-  const sh=gl.createShader(kind)
-  gl.shaderSource(sh,src);gl.compileShader(sh)
-  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
-  gl.attachShader(program,sh)
- }
- gl.linkProgram(program)
- if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+ const program=linkGPU(gl,'attribute vec2 xy;void main(){gl_Position=vec4(xy,0.,1.);}',`precision highp float;
+uniform sampler2D layer;
+uniform sampler2D defocused;
+uniform vec2 resolution;
+uniform vec2 center;
+uniform vec2 direction;
+uniform vec3 motion;
+uniform vec4 glass;
+uniform float curvature;
+uniform vec2 extents;
+uniform float focus;
+
+float lensDistance(vec2 offset, vec2 halfSize, float roundness) {
+    vec2 rectangle = abs(offset) - halfSize + roundness;
+    return min(max(rectangle.x,rectangle.y),0.0) + length(max(rectangle,0.0)) - roundness;
+}
+
+vec2 normalAt(vec2 offset, vec2 halfSize, float roundness) {
+    vec2 corner = abs(offset) - halfSize + roundness;
+    vec2 edge = max(corner,0.) * sign(offset);
+    float hit = length(edge);
+    return edge / max(.0001,hit);
+}
+
+vec3 pixelAt(vec2 point) {
+    vec2 uv=clamp(point,vec2(0.),vec2(1.));
+    vec3 color=texture2D(layer,uv).rgb;
+    vec3 blur=texture2D(defocused,uv).rgb;
+    return mix(blur,color,.035+.965*focus);
+}
+
+void main() {
+    vec2 uv = gl_FragCoord.xy / resolution;
+    vec2 aspect = vec2(resolution.x / resolution.y,1.);
+    vec2 local = (uv - center) * aspect;
+    mat2 turn = mat2(direction.x, -direction.y, direction.y, direction.x);
+    mat2 reverseTurn = mat2(direction.x, direction.y, -direction.y, direction.x);
+    vec2 offset = turn * local;
+    float pixel = 1. / resolution.y;
+    float speed = min(length(motion.xy), 2.);
+    float size = glass.x;
+    vec2 halfSize = extents;
+    float radius = curvature * min(halfSize.x,halfSize.y);
+    float gap = lensDistance(offset,halfSize,radius);
+    float footprint = lensDistance(offset - vec2(.046,-.126)*size,halfSize,radius);
+    float shade=.46*exp(-max(footprint,0.)/(.172*size+.0001));
+    float penumbra=1.-smoothstep(.18*size,.5*size,gap);
+    vec3 glint=vec3(.065,.086,.15)*exp(-abs(gap)/(.065*size+.0001));
+    vec4 outside=vec4(glint*penumbra,shade*penumbra);
+    if(gap>1.5*pixel){gl_FragColor=outside;return;}
+    float inside = max(-gap,0.);
+    float bevel = min(size*.242,max(5.*pixel,radius*.47));
+    float roll = 1. - smoothstep(.0,bevel,inside);
+    vec2 edge = reverseTurn * normalAt(offset,halfSize,radius);
+    vec2 tilt = clamp(motion.xy,vec2(-1.),vec2(1.));
+    vec2 lens = local / halfSize * .105 + tilt * .024;
+    float angle = roll * 1.27;
+    float stripe=exp(-pow(abs((offset.x/halfSize.x-.38*tilt.x)/.68),2.));
+    vec3 normal = normalize(vec3(edge * sin(angle) + lens, cos(angle)));
+    vec3 view = vec3(0.,0.,1.);
+    vec3 transmitted = refract(-view,normal,.665);
+    vec3 reflected = reflect(-view,normal);
+    float thickness = size * (glass.y + .20 * motion.z);
+    vec2 displacement = thickness * transmitted.xy / max(.21, -transmitted.z);
+    displacement -= local * (.094 + .041 * focus + .035 * motion.z);
+    vec2 sampleUV = uv + displacement / aspect;
+    vec2 split = edge * (glass.z * size * (.003+.039*roll)) / aspect;
+    vec3 liquid = vec3(pixelAt(sampleUV + split).r, pixelAt(sampleUV).g, pixelAt(sampleUV - split).b);
+    vec2 fog=vec2(1./aspect.x,1.)*(.0045 + .0045*(1.-focus))*(1.-roll);
+    vec3 soft=(pixelAt(sampleUV+fog)+pixelAt(sampleUV-fog)+pixelAt(sampleUV+vec2(-fog.x,fog.y))+pixelAt(sampleUV+vec2(fog.x,-fog.y)))*.25;
+    liquid=mix(liquid,soft,.65-.4*roll);
+    float perimeter = exp(-inside / (.064 * size));
+    float fresnel = pow(1. - clamp(normal.z,.0,1.),3.);
+    vec2 sheet = offset / halfSize;
+    float shimmer = sheet.x * .42 + sheet.y - .42 * tilt.x + .32 * tilt.y;
+    float upper = smoothstep(.2,1.1,shimmer);
+    float lower = smoothstep(.1,1.4,-shimmer);
+    vec3 transmittedLight = liquid * vec3(.90,.956,1.) * (1. - .28 * roll) * mix(.70,.82,focus) + vec3(.052,.042,.064);
+    vec3 illuminated = transmittedLight + vec3(.014,.023,.045) + vec3(.03,.04,.06) * lower;
+    illuminated += vec3(.125,.139,.159) * upper * upper;
+    illuminated += vec3(.08,.094,.14) * exp(-13. * abs(shimmer-.76));
+    float key = dot(normalize(vec3(-.55 + tilt.x*.43,.76 + tilt.y*.28,.47)),reflected);
+    float overhead = dot(normalize(vec3(.7 - tilt.x*.21,-.84 + tilt.y*.36,.1)),reflected);
+    float gleam = pow(max(key,0.),46.) + .87 * pow(max(overhead,0.),27.);
+    float rimAxis = .5 + .5 * dot(edge,normalize(vec2(-.57,.83) + .16 * tilt));
+    float ridge = exp(-abs(inside - .023*size) / (.0054*size + .35*pixel));
+    float trim = 1.-smoothstep(.3*pixel,2.4*pixel,inside);
+    float edgeLine = (.24 + .70 * pow(abs(2.*rimAxis-1.),3.)) * (trim + .65 * ridge);
+    vec3 ribbon = pixelAt(center - .91 * local / aspect + reflected.xy*.09);
+    illuminated = mix(illuminated, ribbon, .54 * fresnel);
+    illuminated += glass.w * (vec3(.78,.93,1.) * (edgeLine + .16 * perimeter + .72 * gleam) +
+        vec3(.67,.64,.71) * pow(max(0.,reflected.y),14.) * (.4+.6*rimAxis)*(.22+.78*stripe));
+    illuminated += vec3(.067,.068,.085) * exp(-abs(inside-.036*size) / (.025 * size));
+    float coverage = 1. - smoothstep(-.66 * pixel,.66 * pixel,gap);
+    gl_FragColor = mix(outside,vec4(illuminated,1.),coverage);
+}`)
  gl.useProgram(program)
- gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
- gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW)
- const a=gl.getAttribLocation(program,'xy')
- gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0)
- const u=Object.fromEntries(['resolution','rect','mesh','clock','hover','mouse','cornerRadius','tray'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW)
+ const a=gl.getAttribLocation(program,'xy');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0)
+ const u=Object.fromEntries('resolution layer defocused center direction motion glass curvature extents focus'.split(' ').map(name=>[name,gl.getUniformLocation(program,name)]))
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+ for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE)
+ for(const p of [gl.TEXTURE_MAG_FILTER,gl.TEXTURE_MIN_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR)
+ gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true)
+ gl.uniform1i(u.layer,0)
+ const blurLayer=makeSurface(86,46)
+ blurLayer.imageSmoothingQuality='high'
+ gl.activeTexture(gl.TEXTURE1)
  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
- for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE)
- for(const key of [gl.TEXTURE_MAG_FILTER,gl.TEXTURE_MIN_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.LINEAR)
- gl.uniform1i(u.mesh,0)
+ for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE)
+ for(const p of [gl.TEXTURE_MAG_FILTER,gl.TEXTURE_MIN_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,86,46,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+ gl.uniform1i(u.defocused,1)
+ gl.activeTexture(gl.TEXTURE0)
  glassPane.addEventListener('webglcontextlost',e=>{e.preventDefault();liveGlass=null;invalidate()})
  glassPane.addEventListener('webglcontextrestored',()=>{liveGlass=undefined;invalidate()})
  return (ms,rect)=>{
-   if(glassPane.width!==surfaceUI.width||glassPane.height!==surfaceUI.height){
-    glassPane.width=surfaceUI.width;glassPane.height=surfaceUI.height
-    gl.viewport(0,0,glassPane.width,glassPane.height)
-   }
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,surfaceUI)
-   gl.uniform2f(u.resolution,glassPane.width,glassPane.height)
-   gl.uniform1f(u.cornerRadius,rect.r*1354/rect.w)
-   gl.uniform1f(u.tray,ramp(rect.w,460,578)*(1-ramp(t,5.99,6.22)))
-   gl.uniform4f(u.rect,rect.x/1720,rect.y/920,rect.w/1720,rect.h/920)
-   gl.uniform1f(u.clock,ms/1000);gl.uniform1f(u.hover,.22);gl.uniform2f(u.mouse,.71,.48)
-   gl.drawArrays(gl.TRIANGLES,0,3)
+  const w=surfaceUI.width,h=surfaceUI.height
+  if(glassPane.width!==w||glassPane.height!==h){glassPane.width=w;glassPane.height=h;gl.viewport(0,0,w,h)}
+  const focus=ramp(t,3.51,3.9)*(1-ramp(t,5.90,6.012))
+  const q=refractionPose,dt=clamp((ms-q.previous)/1000)
+  if(q.previous<0||dt>.15||Math.abs(t-q.position)>.36||reduce){q.x=q.y=q.vx=q.vy=q.press=q.pressVelocity=q.down=0;q.stamp=-5000}
+  const hand=reduce?0:Math.exp(-Math.pow(Math.max(0,(ms-q.stamp)/1000-.5),2)*2.1)
+  const speed=dt>.001&&dt<.12?(t-q.position)/dt:0
+  const phase=ms*.001
+  const flow=reduce?0:1-hand
+  applySpring(q,'x','vx',q.tx*hand+.15*Math.sin(phase*.86+.65)*flow,15,dt)
+  applySpring(q,'y','vy',q.ty*hand+.08*Math.cos(phase*.71)*flow-.04*Math.tanh(speed),15,dt)
+  applySpring(q,'press','pressVelocity',Math.max(q.down,Math.sin(Math.PI*ramp(t,5.585,5.72))*.9),19,dt)
+  q.previous=ms;q.position=t
+  if(focus<1){
+   gl.activeTexture(gl.TEXTURE1)
+   blurLayer.drawImage(surfaceUI,0,0,86,46)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,blurLayer.canvas)
+   gl.activeTexture(gl.TEXTURE0)
+  }
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,surfaceUI)
+  gl.uniform2f(u.resolution,w,h)
+  gl.uniform2f(u.center,rect.x/1720,1-rect.y/920)
+  gl.uniform2f(u.extents,rect.w/1840,rect.h/1840)
+  gl.uniform2f(u.direction,1,0)
+  gl.uniform3f(u.motion,q.x*1.72+q.vx*.09,-q.y*1.86-q.vy*.14,q.press)
+  gl.uniform1f(u.focus,focus)
+  gl.uniform1f(u.curvature,Math.min(1,rect.r*2/Math.min(rect.w,rect.h)))
+  gl.uniform4f(u.glass,Math.min(rect.w,rect.h)/1840,.43,.72,.48+.31*focus)
+  gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)
+  const mx=rect.h*.26+4
+  gl.enable(gl.SCISSOR_TEST)
+  gl.scissor(Math.floor((rect.x-rect.w/2-mx)*w/1720),Math.floor((920-rect.y-rect.h/2-mx)*h/920),Math.ceil((rect.w+mx*2)*w/1720)+2,Math.ceil((rect.h+mx*2)*h/920)+2)
+  gl.drawArrays(gl.TRIANGLES,0,3)
  }
 }
+
 const svgKeys={
  mic:'<rect x="8" y="1.5" width="8" height="14" rx="4"/><path d="M4 10v1a8 8 0 0016 0v-1M12 19v4M8 23h8"/>',
  history:'<path d="M2 11a10 10 0 11 3.5 8.5M.4 7l1.5 5 4-3M12 6v6l3 3"/>',
@@ -210,6 +355,11 @@ for(const n of inkPane.querySelectorAll('[data-symbol]'))n.innerHTML='<svg viewB
 const shellClip=el('agentClip'),launcher=el('agentLauncher'),dialogFace=el('agentDialog')
 const orbSkin=el('nativeOrb'),orbPaint=orbSkin.getContext('2d')
 const requestCN='帮我设计一张封面，再做成四页的《余晖》河畔灯光节开场秀。让粉紫色的晚霞缓缓流动，一轮落日从江面沉入夜色，第二页配文「夕阳下沉，金色倒影随波摇曳 」，第三页配文「落日缓缓沉入江心」最后只留一句「今夜，光在水面等你」。每页配一句讲稿。要求画面效果拟真前后衔接流畅。'
+const nativeBreaks=['紫色的晚霞','下沉，金色','只留一句','拟真前后'].map(word=>requestCN.indexOf(word))
+function breakPrompt(s){
+ if(english)return s
+ return nativeBreaks.reduceRight((v,i)=>v.length>i?v.slice(0,i)+'\n'+v.slice(i):v,s)
+}
 const requestEN='Design a cover and turn it into four slides for Afterglow, the opening of a riverside light festival. Let the pink and violet clouds drift as the sun sinks into the river. On slide two, show the golden reflection dancing with the waves. On slide three, the sun slips below the horizon. End with “Tonight, the light waits for you on the water.” Write one line of speaker notes for each slide. Keep it realistic and seamless.'
 function agentTiming(t,x1,y1,x2,y2){
  const axis=(p,a,b)=>3*(1-p)*(1-p)*p*a+3*(1-p)*p*p*b+p*p*p
@@ -264,7 +414,7 @@ function drawAssistant(g,seconds,pose,openness,working,phase){
  }
  flare(phase*.84,-44.8,1.14,.66,48.16,'255,255,255',.59)
  flare(-phase*.64,40.32,1.14,.59,63.28,'0,122,255',.35)
- const outer=g.createRadialGradient(0,0,0,0,0,90.72)
+ const outer=g.createRadialGradient(0,0,0,0,0,92.38)
  for(const [a,o] of [[0,1],[.35,1],[.495,.98],[.57,.55],[.7,.22],[.82,.045],[1,0]])outer.addColorStop(a,'rgba(255,255,255,'+o+')')
  g.globalCompositeOperation='destination-in';cover(outer);g.restore()
  // Keep the eyes sharp and unscaled by the breathing light.
@@ -288,31 +438,78 @@ function panelOrb(at,ms,p,busy){
  drawAssistant(orbPaint,s,[working?-.15:.089*turn,working?-.024:.04*turn,1-turn],blink,working,working?s*1.6:s*.32+1.96)
 }
 
+// Recorded window times, in seconds. All interaction is sampled from
+// these cues, so reversing the scroll retraces the same geometry.
+const editKeys=[[0,3.149],[1.7,3.165],[2.2,3.323],[3.47,3.334],[5.3,3.45],[5.85,3.59],[6.36,3.77],[6.86,4.12],[8.79,4.58],[9.04,4.79],[17.99,5.61],[18.3,5.66],[19.2,5.85],[21.65,6.018],[22.05,6.075],[22.47,6.27],[26,6.35],[28.04,6.42],[30.76,6.96],[32.18,7.34],[33.74,7.67],[36.58,7.97],[38.2,8.10],[41.5,8.44]]
+function nativeEdit(position){
+ let i=0
+ while(i+2<editKeys.length&&position>editKeys[i+1][1])i++
+ const [a,x]=editKeys[i],[b,y]=editKeys[i+1]
+ return mix(a,b,clamp((position-x)/(y-x)))
+}
+const progressText=[
+ [22.24,3,'读取幻灯片详细结构','Read slide structure'],
+ [22.79,4,'查询 Slide Studio 全部原生编辑能力','Check native editing tools'],
+ [23.02,5,'查询原生能力 · setTransition, copySlideAfter, edit…','Check transition and layout tools'],
+ [26.29,6,'应用原生编辑 (4 步 · setSlideBackground, delete…)','Apply four native edits'],
+ [26.75,7,'截取第 1 页画布预览','Preview slide 1'],
+ [28.39,8,'应用原生编辑 (14 步 · setTransition, setSpeaker…)','Apply transitions and speaker notes'],
+ [28.72,9,'读取幻灯片详细结构','Read slide structure'],
+ [28.99,10,'读取幻灯片详细结构','Read slide structure'],
+ [30.66,11,'读取幻灯片详细结构','Read slide structure'],
+ [31.12,12,'读取画布元素详细属性','Read element properties'],
+ [32.48,13,'应用原生编辑 (7 步 · addCodeAnimation, editCo…)','Apply seven animation edits'],
+ [33.12,14,'截取第 1 页画布预览','Preview slide 1'],
+ [35.58,15,'截取第 1 页画布预览','Preview slide 1'],
+ [35.72,16,'截取第 2 页画布预览','Preview slide 2'],
+ [36.43,17,'截取第 3 页画布预览','Preview slide 3']
+]
+function runningTitle(sec){
+ const cue=progressText.findLast(row=>sec>=row[0])
+ if(!cue)return english?'Thinking…':'正在思考'
+ return english?'Step '+cue[1]+' · '+cue[3]:'第 '+cue[1]+' 步 · '+cue[2]
+}
+function activityState(s,amount,fold,request){
+ const panel=el('agentHistory')
+ panel.hidden=amount===0||fold<.4
+ if(panel.hidden)return
+ panel.style.opacity=String(ramp(amount,.22,.94)*ramp(fold,.76,.98))
+ setCopy(el('historyBypass'),english?'Bypass':'免审批')
+ setCopy(el('historyRequest'),request)
+ setCopy(el('historyTime'),english?'Working · 20s':'正在执行 · 20 秒')
+ setCopy(el('historyCount'),english?'Edit slides · 1 action':'编辑幻灯片 1 次')
+ setCopy(el('historyTask'),english?'Read current document structure':'读取当前文稿结构')
+}
+
 function agentLayer(at,ms,box){
+ const sec=nativeEdit(at)
+ const history=ramp(sec,21.03,21.39)
  const open=agentTiming((at-3.165)/.158,.22,1,.36,1)
  const shut=agentTiming((at-6.075)/.195,.32,0,.2,1)
  const p=open*(1-shut)
- const compose=ramp(at,3.51,3.9),working=ramp(at,5.66,5.85)
- const near=compose*(1-ramp(at,5.90,6.15))
+ const compose=ramp(at,3.51,3.9),working=ramp(sec,18.33,19.2)
+ const near=compose*(1-ramp(at,5.90,6.012))
  const spawn=ramp(at,3.013,3.145)
- const busy=at>=5.78&&at<8.08
+ const busy=sec>=18.54&&sec<36.93
  const request=english?requestEN:requestCN
  const a=english?6:4,b=english?14:8
  const typed=at<3.77?0:at<4.58?Math.floor(a*ramp(at,3.77,4.12)):at<4.79?a+Math.round((b-a)*ramp(at,4.58,4.79)):b+Math.floor((request.length-b)*clamp((at-4.79)/.811))
  const tail=clamp((at-4.79)/.81)
  const lines=english?1+ramp(tail,.04,.08)+ramp(tail,.17,.21)+ramp(tail,.30,.34)+ramp(tail,.43,.47)+ramp(tail,.56,.60)+ramp(tail,.69,.73)+ramp(tail,.82,.86)+ramp(tail,.945,.985):ramp(tail,.15,.19)+ramp(tail,.39,.43)+ramp(tail,.63,.67)+ramp(tail,.86,.90)
- const dh=mix(235+42*lines,540,working)
+ const inputH=english?235+42*lines:235+8*ramp(sec,7.64,7.78)+34*ramp(sec,11.48,11.68)+42*ramp(sec,13.06,13.25)+42*ramp(sec,14.29,14.48)
+ const dh=mix(inputH,540,working)+358*history
+ activityState(sec,history,p,request)
  // SwiftUI StudioMorphingGlassShell. In the application's 2x coordinates
  // only the continuous shell interpolates. Both layouts keep intrinsic size.
  const w=mix(mix(88,1080,spawn),1354,p),h=mix(88,dh,p),r=mix(44,60,p)
- const scale=mix(1014/2380,1465/1354,near)
- const cx=mix(651,860,spawn),bottom=mix(612,460+dh*scale*.5,near)
+ const scale=mix(1014/2380,(english?1370:1465)/1354,near)
+ const cx=mix(651,860,spawn),bottom=mix(20+1388*(1014/2380),460+dh*scale*.5,near)
  const rect={x:cx,y:bottom-h*scale*.5,w:w*scale,h:h*scale,r:r*scale}
  const mainScale=box.ww/1720
  inkPane.style.transform='scale('+mainScale+') translate(-50%,-50%)'
  Object.assign(shellClip.style,{width:w+'px',height:h+'px',borderRadius:r+'px',left:(cx-w*.5)+'px',top:(bottom-h)+'px',transform:'scale('+scale+')'})
  const opacityDialog=clamp((p-.14)/.54),opacityLauncher=clamp(1-p*2.4)
- const activeState=p>.32
+ const activeState=p>.36
  const insertion=ramp(open,.17,.68)
  dialogFace.style.height=dh+'px'
  dialogFace.style.opacity=String(opacityDialog*ramp(p,.31,.66))
@@ -324,32 +521,36 @@ function agentLayer(at,ms,box){
  dialogFace.style.visibility=activeState?'visible':'hidden'
  const edit=el('agentInput')
  const placeholder=english?'Describe what you’d like to create…':'描述要完成的任务…'
- const phrase=working>.5?(english?'Add a direction while I work…':'随时输入调整方向 (即时纠偏) …'):typed?request.slice(0,typed):placeholder
+ const phrase=working>.5?(english?'Add a direction while I work…':'随时输入调整方向 (即时纠偏) …'):typed?breakPrompt(request.slice(0,typed)):placeholder
  setCopy(el('typedText'),phrase)
  setCopy(el('completion'),typed===a&&at<4.79?request.slice(a,b):'')
  edit.classList.toggle('empty',!typed||working>.5)
  edit.style.left=(149-103*working)+'px'
- edit.style.top=mix(38,348,working)+'px'
+ edit.style.top=mix(36,dh-192,working)+'px'
  edit.style.opacity=String((1-4*working*(1-working))*ramp(p,.68,.91))
- edit.style.fontSize=english?'29px':'33px'
+ edit.style.fontSize=english?'29px':'32px'
  el('caret').style.opacity=typed&&at<5.65?String(.55+.45*Math.cos(ms*.009)):'0'
- el('dialogIcons').style.top=mix(44,347,working)+'px'
+ el('dialogIcons').style.top=mix(44,dh-193,working)+'px'
  el('dialogIcons').lastElementChild.style.display=working>.5?'none':''
  el('agentSend').style.transform='scale('+(1-.18*Math.sin(Math.PI*ramp(at,5.59,5.72)))+')'
  dialogFace.classList.toggle('busy',busy);launcher.classList.toggle('busy',busy)
  setCopy(el('thinkingMode'),english?'Med':'中')
  setCopy(el('agentTools').querySelector('b span'),english?'Bypass':'免审批')
  setCopy(el('workingText').lastElementChild,english?'Thinking':'正在思考')
- el('workingText').style.opacity=String(working*ramp(p,.74,.94))
+ el('workingText').style.opacity=String(working*ramp(p,.74,.94)*(1-ramp(history,0,.22)))
+ el('agentSend').classList.toggle('inactive',!typed&&!busy)
+ el('agentTools').style.opacity=String(ramp(p,.58,.92))
+ el('agentSend').style.opacity=String(ramp(p,.49,.78))
+ el('agentInput').style.width=english?'1001px':'1018px'
  el('workingText').querySelectorAll('i').forEach((e,i)=>e.style.opacity=String(.48+.34*Math.sin(ms*.006-i)))
- const copy=at<5.78?(english?'Ask AI…':'询问 AI…'):at<6.42?(english?'Thinking…':'正在思考'):at<6.95?(english?'Creating the cover':'正在设计封面'):at<7.67?(english?'Building slides and transitions':'正在制作幻灯片和转场'):at<8.08?(english?'Checking all four slides':'正在检查四页画面'):(english?'Ask a follow-up…':'继续提问…')
+ const copy=busy?runningTitle(sec):sec<18.54?(english?'Ask AI…':'询问 AI…'):(english?'Ask a follow-up…':'继续提问…')
  setCopy(launcher.firstElementChild,copy)
- el('agentTools').style.opacity=String(ramp(p,.52,.9))
- const span=mix(85,mix(137,254,working),p)
- const x=mix(44,mix(80,677,working),p),y=mix(44, mix(81,130,working),p)
+
+ const span=mix(85,mix(mix(137,254,working),116,history),p)
+ const x=mix(44,mix(mix(80,677,working),63,history),p),y=mix(44,mix(mix(81,130,working),69,history),p)
  Object.assign(orbSkin.style,{width:span+'px',height:span+'px',left:x+'px',top:y+'px',opacity:String(ramp(at,3.11,3.163))})
  panelOrb(at,ms,p,busy)
- const menu=el('modelChoices'),menuIn=ramp(at,3.32,3.385)*(1-ramp(at,3.46,3.53))
+ const menu=el('modelChoices'),menuIn=ramp(sec,3.48,3.7)*(1-ramp(sec,5.28,5.51))
  menu.hidden=menuIn===0
  menu.style.opacity=String(menuIn)
  menu.style.transform='translateY('+(1-menuIn)*12+'px)'
@@ -431,10 +632,10 @@ function editorChrome(g,at,ms){
   g.fillStyle=grd;g.fillRect(350,16,1020,603)
  }
  pool(1040,131,521,'#6b629443');pool(808,406,433,'#ac625756')
- const acting=ramp(at,5.80,6.18)*(1-ramp(at,7.92,8.16))
+ const acting=ramp(at,5.73,5.89)*(1-ramp(at,7.977,8.013))
  if(acting){
    g.save();g.globalAlpha=acting*(.76+.22*Math.sin(ms*.0031))
-   g.translate(0,380);g.scale(1,.4);pool(833+85*Math.sin(ms*.002),612,462,'#3f92ffcf')
+   g.translate(0,368);g.scale(1,.4);pool(833+75*Math.sin(ms*.002),612,462,'#529dffed')
    g.restore()
  }
  pane(g,358,25,56,17,9,.20);symbol(g,'screen',386,33,12,'#030914')
@@ -509,15 +710,16 @@ function drawBuild(at,ms,box){
  const g=drawUI
  sizeUI(1720,920)
  const marks=[6.42,6.96,7.34,7.67,8.07]
+ const local=nativeEdit(at)
  const page=at<marks[1]?0:at<marks[2]?1:at<marks[3]?2:at<marks[4]?3:0
- const appear=ramp(at,6.35,6.53),done=ramp(at,7.94,8.13)
- const anchor=frames(at,[[6.865,0],[6.96,1],[7.245,1],[7.34,2],[7.575,2],[7.67,3],[7.99,3],[8.11,0]])[0]
+ const appear=ramp(local,28.42,29.03),done=ramp(local,36.75,36.96)
+ const anchor=frames(local,[[30.55,0],[30.79,1],[31.99,1],[32.23,2],[33.45,2],[33.72,3],[38,3],[38.38,0]])[0]
  texture((ms-started)*.001)
  editorChrome(g,at,ms)
- if(at<6.55)titleFrame(581,112,731,411)
+ if(appear<1)titleFrame(581,112,731,411)
  const x=395,y=124
  for(let j=0;j<4;j++){
-   const pos=y+92*j,add=j===0?1:ramp(at,marks[j]-.19,marks[j]-.045)
+   const pos=y+92*j,add=j===0?1:ramp(local,28.27+.13*j,28.46+.13*j)
    if(!add)continue
    g.save();g.globalAlpha=add;g.translate(0,(1-add)*18)
    label(g,'0'+(j+1),374,pos+5,8.9,580,page===j?'#fff':'#b4bccf')
@@ -536,20 +738,20 @@ function drawBuild(at,ms,box){
  moreSlide(g,179+anchor*92)
 
  if(appear>0){
-   const phase=frames(at,[[6.36,.08],[6.96,.96],[7.34,1.81],[7.67,2.9],[7.97,3.94],[8.075,3.94],[8.18,.18],[8.44,.24]])[0]
+   const phase=frames(local,[[28.45,.16],[30.76,.96],[32.18,1.9],[33.74,2.94],[35.92,3.98],[38,3.98],[38.39,.80],[41.5,.91]])[0]
    const b=box.start
    projection.style.transform='translate3d('+b.left+'px,'+b.top+'px,0) scale('+(b.width/1600)+')'
    show(projection,appear)
    if(riverAt(phase,ms,projection)){
-     const k='edit'+page+english+':'+Math.round(anchor*500)
+     const k='edit'+page+english+':'+Math.round(anchor*500)+':'+Math.round(appear*100)
      if(roomIndex!==k){
        resultArt.clearRect(0,0,1600,900)
-       if(at<7.99){
+       if(local<38){
         const n=Math.floor(anchor)
         resultTitle(resultArt,n,1-(anchor-n))
         if(anchor>n)resultTitle(resultArt,n+1,anchor-n)
        }else{
-        const turn=ramp(at,8.03,8.12)
+        const turn=ramp(local,38.00,38.38)
         resultTitle(resultArt,3,1-turn);resultTitle(resultArt,0,turn)
        }
        roomIndex=k
@@ -587,9 +789,40 @@ function lines(g,txt,x,y,w,lineHeight,size,weight,color){
 // The lectern monitor and presenter share the same layout. Source controls
 // are sampled in their own bounds. The teleprompter and navigation are live.
 // One material, one segmented control, one text layout per selection.
+function talkTime(position){return clamp((position-14.6)/3.4)*39}
+function assistSlide(position){return ramp(talkTime(position),17.08,17.43)}
+function voiceVisibility(position){
+ const seconds=talkTime(position)
+ return ramp(seconds,16.86,17.76)*(1-ramp(seconds,26.65,27.17))
+}
+function liveCaption(at){
+ // The native recognizer updates its provisional text in phrases.
+ const t=talkTime(at)
+ const boundaries=[18.80,19.69,20.65,20.76,21.81,21.88,22.70,22.77,24.56]
+ const n=boundaries.filter(value=>t>=value).length
+ if(!n)return english?'Listening…':'正在收听'
+ if(english)return ['Now','Now look','Now look to both banks.','Now look to both banks. Thousands','Now look to both banks. Thousands of lights','Now look to both banks. Thousands of lights follow','Now look to both banks. Thousands of lights follow the ripples','Now look to both banks. Thousands of lights follow the ripples toward',notesEN[3]][n-1]
+ return '现在请看向两岸万家灯火正沿着水波向你走来'.slice(0,[2,5,7,8,10,13,14,17,20][n-1])
+}
+function recordSettings(g,cn){
+ label(g,cn?'开始倾听，或直接输入问题。':'Start listening or type your question.',18,141,15.7,460,'#d5d4d8')
+ label(g,cn?'保留本场录音':'Keep recording',20,684,15,500,'#e3e1e6')
+ const start=cn?122:150
+ rectPaint(g,start,672,55,25,13,'#316dd6')
+ circlePaint(g,start+42,684.5,10,'#fff')
+ lines(g,cn?'使用 AI 时将录音、文字及当前演讲记录发送至所选模型。':'When you use AI, the selected model receives the audio, transcript and presentation notes.',20,718,453,20,13,440,'#babac3')
+ rectPaint(g,19,754,464,56,10,'#19191d8c','#ffffff24')
+ label(g,cn?'输入问题':'Ask a question',33,782,16,470,'#b8b6be')
+ circlePaint(g,456,782,15,'#ffffff44')
+ label(g,'↑',456,782,18,570,'#181720','center')
+ rectPaint(g,19,825,464,44,10,'#3075ee')
+ label(g,cn?'开始记录并实时回答':'Start transcription and live answers',251,847,16,560,'white','center')
+}
+
 function liveReview(g,at,slide){
  g.save();g.translate(1116+(1-slide)*530,33)
- const p=ramp(at,17.085,17.236)
+ const p=ramp(talkTime(at),31.91,32.34)
+ const record=1-ramp(talkTime(at),26.77,27.12)
  const review=p>=.5
  const cn=!english
  const path=(x,y,w,h,r,fill,stroke)=>{
@@ -618,15 +851,16 @@ function liveReview(g,at,slide){
  g.fillStyle='white';g.fillRect(294,36,6,1.4);g.fillRect(294,40,6,1.4)
  g.beginPath();g.arc(289,37,2.3,0,Math.PI*2);g.fill()
  const seg=cn?97:119
- path(19,84,3*seg,31,7,'#ffffff22')
- path(19+seg*(1+p),84,seg,31,6,'#397af0','#8ab4ff33')
+ path(19,84,(3-record)*seg,31,7,'#ffffff22')
+ path(19+seg*(1-record+p),84,seg,31,6,'#397af0','#8ab4ff33')
  const tabs=cn?['问答','演讲记录','复盘']:['Q&A','Transcript','Review']
- tabs.forEach((v,j)=>label(g,v,19+seg*(j+.5),100,16,540,'#fff','center'))
- label(g,'ChatGPT · GPT-6.3-Astra',19,142,15.8,500,'#aaa6ab')
+ tabs.slice(0,record>.5?2:3).forEach((v,j)=>label(g,v,19+seg*(j+.5),100,16,540,'#fff','center'))
+ if(record>.5){recordSettings(g,cn);g.restore();g.restore();return}
+ if(review)label(g,'ChatGPT · GPT-6.3-Astra',19,142,15.8,500,'#aaa6ab')
  const stat=cn?'1 页 · 0 问 · 0 次现场回答 · 0 条 AI 建议':'1 slide · 0 questions · 0 replies · 0 suggestions'
- label(g,stat,19,176,cn?15.5:14.1,490,'#e3e1e7')
- path(418,162,66,26,7,'#ffffff23')
- label(g,review?(cn?'重新复盘':'Retry'):(cn?'清除':'Clear'),451,176,13.6,580,'#fff','center')
+ label(g,stat,19,review?176:141,cn?15.5:14.1,490,'#e3e1e7')
+ if(review)path(418,162,66,26,7,'#ffffff23')
+ if(review)label(g,cn?'重新复盘':'Retry',451,176,13.6,580,'#fff','center')
  const motion=review?1-p:p
  // Text always has one owner. A moving selection never alpha-composites
  // two documents and the content area never waits for a timer.
@@ -641,7 +875,8 @@ function liveReview(g,at,slide){
      ['Timing','Point to the reflection before you describe the ripples. Let the sun disappear in silence on slide three.'],
      ['Closing','Wait for the lights on both banks. Keep the final line on screen after you finish speaking.']
    ]
-   path(19,204,464,407,15,null,'#ffffff1b')
+   path(19,204,464,401,15,null,'#ffffff1b')
+   symbol(g,'copy',455,261,22,'#d6d6dda8')
    label(g,cn?'☷   复盘分析':'☷   Presentation review',34,230,17,640)
    for(let j=0;j<rows.length;j++){
      const y=[258,378,497][j]
@@ -649,6 +884,8 @@ function liveReview(g,at,slide){
      lines(g,rows[j][1],34,y+28,419,27.8,cn?19.3:18.7,510,'#f7f6fb')
    }
  }else{
+   g.translate(0,-34)
+   rectPaint(g,19,231,464,129,16,null,'#ffffff16')
    label(g,cn?'角色由本机自动区分，可在发言旁的菜单里校对。':'Edit speaker labels in the menu beside each entry.',19,215,15.6,450,'#b5b3bb')
    label(g,cn?'▣  第 1 页 · 余晖 · 河畔灯光节':'▣  Slide 1 · Afterglow',23,268,18,580)
    label(g,cn?'18:19:22    演讲人':'18:19:22    Presenter',26,308,15,500,'#aaa7ae')
@@ -660,7 +897,18 @@ function liveReview(g,at,slide){
  g.restore()
 }
 
+const roomBackdrops=new Map()
 function auditoriumBackdrop(g,w,h){
+ const key=w+'x'+h
+ if(!roomBackdrops.has(key)){
+   if(roomBackdrops.size>=2)roomBackdrops.delete(roomBackdrops.keys().next().value)
+   const background=makeSurface(Math.ceil(w),Math.ceil(h))
+   renderBokeh(background,w,h)
+   roomBackdrops.set(key,background.canvas)
+ }
+ g.drawImage(roomBackdrops.get(key),0,0,w,h)
+}
+function renderBokeh(g,w,h){
  const bg=g.createLinearGradient(0,0,0,h)
  bg.addColorStop(0,'#020205');bg.addColorStop(.44,'#170f14');bg.addColorStop(1,'#08070e')
  g.fillStyle=bg;g.fillRect(0,0,w,h)
@@ -706,16 +954,17 @@ function adjacentChrome(g){
 }
 
 function speakerPanel(g,at,ms,hideVoice=false){
- const side=ramp(at,15.95,16.19)
- const record=ramp(at,16.15,16.34)*(1-ramp(at,16.978,17.074))
- const replay=ramp(at,17.10,17.29)
+ const side=assistSlide(at)
+ const record=voiceVisibility(at)
+
  const left=374-260*side
- const seconds=Math.round(33+clamp((at-14.6)/3.4)*38)
+ const seconds=Math.floor(33+talkTime(at))
  const sequence=[3,0,1,2,3]
- const stops=[14.6,14.96,15.25,15.55,15.84]
- const n=Math.max(0,stops.findLastIndex(pos=>at>=pos))
+ const stops=[0,2.72,7.04,10.97,14.31]
+ const moment=talkTime(at)
+ const n=Math.max(0,stops.findLastIndex(pos=>moment>=pos))
  const frame=sequence[n],last=sequence[Math.max(0,n-1)]
- const turn=n?ramp(at,stops[n],stops[n]+.092):1
+ const turn=n?ramp(moment,stops[n],stops[n]+(n===1?.40:.184)):1
  const titles=english?slideNamesEN:slideNames
  auditoriumBackdrop(g,1632,960)
  g.save()
@@ -731,8 +980,7 @@ function speakerPanel(g,at,ms,hideVoice=false){
      lines(g,(english?notesEN:notesCN)[j],404,91+offset,462,42,english?25:26.5,600,'#fff')
      g.restore()
    }
-   if(turn<1)page(last,1-turn,-12*turn)
-   page(frame,turn,12*(1-turn))
+   page(turn<.5?last:frame,1,turn<.5?-7*turn:7*(1-turn))
  })
  for(const dir of [-1,1]){
    const x=dir<0?0:451,y=633
@@ -741,8 +989,10 @@ function speakerPanel(g,at,ms,hideVoice=false){
    bezel(g,0,0,433,288,29,()=>{
      adjacentChrome(g)
      if(dir>0)label(g,'→',415,27,18,520,'white','right')
+     if((dir<0&&frame===0)||(dir>0&&frame===3))g.globalAlpha=.54
      label(g,dir<0?(english?'←  Previous':'←  上一页'):(english?'Next':'下一页'),15,27,16,570)
 
+     g.globalAlpha=1
      const thumb=(j,alpha)=>{
        if(alpha<=0)return
        g.save();g.globalAlpha=alpha
@@ -757,7 +1007,7 @@ function speakerPanel(g,at,ms,hideVoice=false){
        if(exist)label(g,(j+1)+' · '+titles[j],english?122:93,27,15,540,'#aaa7b3')
        g.restore()
      }
-     thumb(last+dir,1-turn);thumb(frame+dir,turn)
+     thumb((turn<.5?last:frame)+dir,1)
    });g.restore()
  }
  g.restore()
@@ -775,9 +1025,7 @@ function speakerPanel(g,at,ms,hideVoice=false){
      const hh=9+envelope*(24+18*(.5+.5*Math.sin(ms*.012+j*1.24)))
      g.beginPath();g.roundRect(x+51+11*j,480-hh/2,5.6,hh,3);g.fillStyle='#1889ff';g.fill()
    }
-   const phrase=english?notesEN[3]:'现在请看向两岸万家灯火正沿着水波向你走来'
-   const heard=Math.floor(phrase.length*clamp((at-16.55)/.46))
-   const voice=heard?phrase.slice(0,heard):english?'Listening…':'正在收听'
+   const voice=liveCaption(at)
    label(g,voice,x+133,480,english?26:31,540)
    g.restore()
  }
@@ -802,7 +1050,7 @@ function fitLens(view,sec,aspect){
 }
 const speakerWork=makeSurface(1632,960)
 function readingBounds(w,h,at){
- const side=ramp(at,15.95,16.19)
+ const side=assistSlide(at)
  const slim=1-ramp(w/h,.71,1.38)
  const s=Math.min(w/(1632-700*slim),h/(960+slim*(360+510*side)))*(1-.255*slim*side)
  const shifted=374-260*side
@@ -813,16 +1061,17 @@ function readingBounds(w,h,at){
 function displayScene(g,w,h,at,ms){
  const {slim,s,shifted,originX,originY}=readingBounds(w,h,at)
  g.fillStyle='#100d14';g.fillRect(0,0,w,h)
- const side=ramp(at,15.95,16.19)
- const voice=ramp(at,16.15,16.34)*(1-ramp(at,16.978,17.074))
+ const side=assistSlide(at)
+ const voice=voiceVisibility(at)
  const base=speakerWork
  base.setTransform(1,0,0,1,0,0)
  speakerPanel(base,at,ms,slim>.001)
- auditoriumBackdrop(g,w,h)
  const from=base.canvas
  if(slim<=.001&&w/h<1.84){
+   if(Math.abs(originY)>1||Math.abs(originX)>1)auditoriumBackdrop(g,w,h)
    g.drawImage(from,originX,originY,1632*s,960*s);return
  }
+ auditoriumBackdrop(g,w,h)
  function panel(x,y,sw,sh,rx=originX+x*s,ry=originY+y*s,k=s,rad=30){
    bezel(g,rx,ry,sw*k,sh*k,rad*k,()=>g.drawImage(from,x,y,sw,sh,rx,ry,sw*k,sh*k))
  }
@@ -830,15 +1079,17 @@ function displayScene(g,w,h,at,ms){
  panel(shifted,666,433,288)
  panel(shifted+451,666,433,288)
  if(side>0){
-   const k=mix(s,Math.min(w*.935/504,(h-(originY+998*s)-h*.08)/632),slim)
+   const question=1-ramp(talkTime(at),26.82,27.25)
+   const height=888-256*slim*(1-question)
+   const k=mix(s,Math.min(w*.935/504,(h-(originY+998*s)-h*.08)/height),slim)
    if(k>.001){
     const x=mix(originX+1116*s,(w-504*k)/2,slim)+(1-side)*w
     g.save();g.globalAlpha=side
-    panel(1116,33,504,888-256*slim,x,mix(originY+33*s,originY+998*s,slim),k)
+    panel(1116,33,504,height,x,mix(originY+33*s,originY+998*s,slim),k)
     g.restore()
    }
  }
- if(voice>0)listenStrip(g,at,ms,voice,w,h)
+ if(voice>0&&slim>.001)listenStrip(g,at,ms,voice,w,h)
 }
 function listenStrip(g,at,ms,record,w,h){
  const scale=Math.min(w*.94/1142.4,h*.7/261.45)
@@ -853,9 +1104,7 @@ function listenStrip(g,at,ms,record,w,h){
    const hh=9+[.38,.74,1,.93,.71,.43][j]*(24+18*(.5+.5*Math.sin(ms*.012+j*1.24)))
    g.beginPath();g.roundRect(296+11*j,480-hh/2,5.6,hh,3);g.fillStyle='#1889ff';g.fill()
  }
- const phrase=english?notesEN[3]:'现在请看向两岸万家灯火正沿着水波向你走来'
- const heard=Math.floor(phrase.length*clamp((at-16.55)/.46))
- const voice=heard?phrase.slice(0,heard):english?'Listening…':'正在收听'
+ const voice=liveCaption(at)
  label(g,voice,378,480,english?26:34,540)
  g.restore()
 }
@@ -1831,7 +2080,7 @@ machine.addEventListener('webglcontextlost',e=>{e.preventDefault();deviceDraw=nu
 machine.addEventListener('webglcontextrestored',()=>{deviceDraw=null;deviceUnavailable=false;invalidate()})
 function mountMachine(at,box,ms){
  const desk=at<launchTime+.43
- const zoom=ramp(at,3.51,3.90)*(1-ramp(at,5.90,6.22))
+ const zoom=ramp(at,3.51,3.90)*(1-ramp(at,5.90,6.012))
  const showCase=desk&&zoom<1
  if(showCase&&laptopBytes&&!deviceDraw&&!deviceUnavailable){
   try{deviceDraw=initDesk()}catch(error){deviceUnavailable=true;console.warn(error.message)}
@@ -1848,7 +2097,13 @@ function mountMachine(at,box,ms){
  screenBay.classList.toggle('usingDevice',desk&&(real||zoom===1))
  if(at>=2.97&&at<8.44){
    if(real&&zoom>.001)drawUI.drawImage(machine,(innerWidth-box.ww)*.5*machine.width/innerWidth,(innerHeight-box.bayHeight)*.5*machine.height/innerHeight,box.ww*machine.width/innerWidth,box.bayHeight*machine.height/innerHeight,0,0,1720,920)
-   if(zoom>0){drawUI.globalAlpha=zoom;drawUI.drawImage(bg,0,0,1720,920);drawUI.globalAlpha=1}
+   if(zoom>0){
+     // Match the full-bleed background's cover crop in panel coordinates.
+     const scale=Math.max(innerWidth/bg.width,innerHeight/bg.height)
+     drawUI.globalAlpha=zoom
+     drawUI.drawImage(bg,(bg.width-box.ww/scale)*.5,(bg.height-box.bayHeight/scale)*.5,box.ww/scale,box.bayHeight/scale,0,0,1720,920)
+     drawUI.globalAlpha=1
+   }
    agentLayer(at,reduce?0:ms,box)
  }
 }
@@ -1916,13 +2171,16 @@ let roomIndex=-1
 // over the auditorium. The chapter transition removes the entire HUD.
 const controlFilm=el('castControls'),boxControls=controlFilm.getContext('2d')
 let castKey=''
+function stageClock(at){
+ return at<stageOpen?3.55*clamp((at-launchTime)/(stageOpen-launchTime)):3.55+36.35*clamp((at-stageOpen)/(11.9-stageOpen))
+}
 function onStageControls(at){
  const a=ramp(at,8.79,9.12)*(1-ramp(at,11.73,11.928))
  show(controlFilm,a)
  if(a===0)return
  const w=innerWidth,h=innerHeight
- const step=Math.max(0,at-9.12)*37.98/2.78
- const page=step<9.8?1:step<19.3?2:step<29.5?3:4
+ const step=stageClock(at)
+ const page=step<10.30?1:step<21.82?2:step<32.14?3:4
  const tag=[page,w,h,english].join(',')
  if(tag===castKey)return
  castKey=tag
@@ -1930,7 +2188,7 @@ function onStageControls(at){
  controlFilm.width=Math.round(w*scale);controlFilm.height=Math.round(h*scale)
  g.setTransform(scale,0,0,scale,0,0)
  const mobile=w/h<.78
- const y=mobile?h-.108*h:h-81*k
+ const y=mobile?h-.108*h:h-Math.max(24,37*k)
  g.translate(w*.5,y);g.scale(k,k)
  const dark=(x,y,w,h)=>rectPaint(g,x,y,w,h,h/2,'#19151fbd','#f6e7ff3c',.95)
  dark(-142,-20,284,40)
@@ -1944,7 +2202,7 @@ function onStageControls(at){
  circlePaint(g,119,0,16,'#ffffff24')
  symbol(g,'drama',119,0,20)
  if(!mobile){
-  const x=w/(2*k)-154
+  const x=w/(2*k)-149
   dark(x,-20,131,40)
   symbol(g,'full',x+24,0,19)
   symbol(g,'note',x+65,0,19)
@@ -1954,8 +2212,8 @@ function onStageControls(at){
 
 function paintStage(now,at,box,touring=false){
  const step=reduce?1:ramp(at,launchTime,stageOpen)
- const elapsed=clamp((at-stageOpen)/(11.9-stageOpen))*37.98
- const channel=elapsed<9.8?0:elapsed<19.3?1:elapsed<29.5?2:3
+ const elapsed=stageClock(at)
+ const channel=elapsed<10.30?0:elapsed<21.82?1:elapsed<32.14?2:3
 
  const rigIn=ramp(step,.08,.78)
  theatre.style.opacity=String(rigIn)
@@ -1971,15 +2229,17 @@ function paintStage(now,at,box,touring=false){
  theatre.style.transform='translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) scale('+mag+')'
  projection.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+(width/1600)+')'
  show(projection,1)
- const progress=.04+.19*step+.77*ramp(elapsed,0,9.8)+ramp(elapsed,9.8,19.3)+ramp(elapsed,19.3,29.5)+ramp(elapsed,29.5,36.6)
+ const progress=.91+.09*ramp(elapsed,2.8,6.2)+ramp(elapsed,10.24,15.80)+ramp(elapsed,21.72,27.55)+ramp(elapsed,32.05,37.15)
  const ok=riverAt(progress,now,projection)
  const key=english+'-'+elapsed.toFixed(4)
  if(!ok||roomIndex!==key){
    resultArt.clearRect(0,0,1600,900)
    if(!ok)slideImage(resultArt,channel,0,0,1600,900)
    else for(let i=0;i<4;i++){
-    const edges=[9.8,19.3,29.5]
-    const alpha=(i===0?1:ramp(elapsed,edges[i-1]-.26,edges[i-1]+.26))*(i===3?1:1-ramp(elapsed,edges[i]-.26,edges[i]+.26))
+    const transitions=[10.30,21.82,32.14],half=[.90,.90,1.10]
+    const incoming=i===0?1:ramp(elapsed,transitions[i-1]-.09*half[i-1],transitions[i-1]+half[i-1])
+    const outgoing=i===3?1:1-ramp(elapsed,transitions[i]-.92*half[i],transitions[i]+.14*half[i])
+    const alpha=incoming*outgoing
     if(alpha>0)resultTitle(resultArt,i,alpha)
    }
    roomIndex=key
@@ -4015,7 +4275,8 @@ function render(now){
    show(action,headerIn)
    if(action.inert!==(headerIn<.5))action.inert=headerIn<.5
  }
- show(el('top'),chrome*fade)
+ const clearance=iw/ih>.98?(1-ramp(t,14.27,14.61)*(1-ramp(t,18.07,18.55))):1
+ show(el('top'),chrome*fade*clearance)
  const hasCaption=t<1.52||(t>featureAt+41.7&&t<featureAt+52.35)||Number(el('voice-note')?.style.opacity)>.01
  el('bar').classList.toggle('with-caption',hasCaption)
  show(el('bar'),chrome);el('bar').style.textShadow='0 1px 8px #000b';const cue=el('scroll'),hint=ramp(L,3.57,4.69)*(1-ramp(t,0,.72))
@@ -4130,7 +4391,7 @@ function tick(now){
 
 addEventListener('resize',retainFrame)
 for(const img of [markSource,sky,poster])img.addEventListener("load",()=>{invalidate()})
-const anchors={monitor:14.1322,handoff:14.54,switching:17.17,reviewMid:17.253,compact:3.16,expand1:3.170,expand2:3.177,expand3:3.201,expanded:3.31,shrink:6.14,menu:3.403,build2:7.12,transcript:16.91,recap:17.84,notes1:15.09,notes2:15.4,notes3:15.68,notes4:15.945,match:12.62473684,smile:3.045,blink:2.351,near:14.25184210526,aisle:13.23,lectern:13.72,behind:14.15,tunnel:14.43,exit:14.598,hint:4.25,typing:5.16,send:5.67,thinking:5.89,forming:6.15,peek:2.365,fly:2.685,dock:3.13,avatar:1.92,enter:8.78,compose:2.365,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.25,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.91,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
+const anchors={activity:6.04,progress1:6.30,progress2:6.97,closing:6.11,monitor:14.1322,handoff:14.54,switching:17.407,reviewMid:17.449,log:17.20,compact:3.16,expand1:3.170,expand2:3.177,expand3:3.201,expanded:3.31,shrink:6.14,menu:3.403,build2:7.12,transcript:16.693,recap:17.84,notes1:15.09,notes2:15.4,notes3:15.68,notes4:15.945,match:12.62473684,smile:3.045,blink:2.351,near:14.25184210526,aisle:13.23,lectern:13.72,behind:14.15,tunnel:14.43,exit:14.598,hint:4.25,typing:5.16,send:5.67,thinking:5.89,forming:6.15,peek:2.365,fly:2.685,dock:3.13,avatar:1.92,enter:8.78,compose:2.365,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.19,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.91,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
 function openScene(){
  const name=location.hash.slice(1)
  if(Object.hasOwn(anchors,name)){jump(anchors[name]);if(name==='avatar'&&!reduce){auto=true;demoStop=3.21}if(name==='unfold'&&!reduce){auto=true;demoStop=featureAt+39.85}if(name==='edit')demoStop=100.46;if((name==='edit'||name==='creative')&&!reduce)auto=true}
