@@ -144,26 +144,29 @@ const idea=[star(0,0,85,99),star(83,-65,25,31),star(-86,73,19,26)]
 const manuscript=[...pages.slice(0,8),...turnPath(code,0,0,.52)]
 const projects=[...box(),...turnPath(comparison,0,0,.56)]
 const sentence=[...chat.slice(0,1),...turnPath(idea,0,-13,.54)]
-const beforeShow=[
- [helix,chip],[lectern,query],[comparison,spread],[select,spread],[eye,playShape],
- [code,timer],[sentence,picture],[calendar,projects],[pages,stack],[pages,deck],
- [code,house],[query,idea],[manuscript,playShape],[graph,prism],[sentence,sliders],
- [idea,house],[eye,picture],[nib,wrench],[picture,person]
-]
-// Keep the horizon between paired illustrations open. Corresponding point
-// indices remain on their own bank as the drawings change.
-const paired=beforeShow.map(([lhs,rhs])=>{
- const a=trace(lhs),b=trace(rhs)
- return seeds.map((_,i)=>{
-   const side=i%2?1:-1,p=(side<0?a:b)[i]
-   return [side*248+p[0]*.88,p[1]*.88,p[2]]
- })
+// Each line resolves to one centered subject. All the motifs share point IDs.
+const presenter=[...lectern.slice(0,-1),...turnPath(answer,0,-25,.64)]
+const screen=[...eye.slice(0,2),...turnPath(playShape,0,0,.57)]
+const editor=[...box(0,0,308,204,16),line(-154,-58,154,-58),
+  ...[-128,-108,-88].map(x=>circle(x,-80,5)),...turnPath(code,0,17,.58)]
+const opening=[...turnPath(helix,0,0,1,-.86)]
+const storyQ=[...turnPath(answer,0,0,1.18),star(105,-102,22,28),star(-95,3,18,22)]
+const sparkPage=[...picture,star(97,-88,28,32)]
+const artist=[...eye.slice(0,2),...turnPath(person,0,0,.63)]
+const beforeShow=[opening,presenter,comparison,select,screen,code,sentence,calendar,pages,deck,editor,storyQ,manuscript,prism,sliders,house,sparkPage,nib,artist]
+const centered=beforeShow.map((paths,k)=>{
+ const raw=trace(paths),xy=raw.map(p=>p[0]),yy=raw.map(p=>p[1])
+ const midX=(Math.min(...xy)+Math.max(...xy))*.5
+ const midY=(Math.min(...yy)+Math.max(...yy))*.5
+ const gain=Math.min(434/(Math.max(...xy)-Math.min(...xy)),305/(Math.max(...yy)-Math.min(...yy)))
+ return raw.map(([x,y,z])=>[(x-midX)*gain,(y-midY)*gain,z])
 })
+const scatter=trace(spread)
 const mark=trace(house)
 const blank=seeds.map(()=>[0,0,0])
 const openGift=parcel.map((p,i)=>i%4?p:mark[i].map((n,k)=>k===1?n*.39+55:n*.39))
 const comeIn=doors.map((p,i)=>i%3?p:mark[i].map((n,k)=>k===1?n*.58-14:n*.58))
-const targets=[...paired,...Array(6).fill(blank),light,unlocked,windows,ring,ecosystem,ecosystem,mark,openGift,comeIn]
+const targets=[...centered,...Array(6).fill(blank),light,unlocked,windows,ring,ecosystem,ecosystem,mark,openGift,comeIn]
 function closingPoint(k,t,j,i){
  const [x,y,z]=targets[25+k][i]
  const [a,b,h,d,s]=seeds[i]
@@ -220,7 +223,7 @@ function closingPoint(k,t,j,i){
  const wave=k===4||k===5?1.7:2.5
  return [X+wave*Math.sin(j*1.72+h*21),Y+wave*Math.cos(j*1.74+b*29),Z+7*Math.sin(spin)]
 }
-let lastIcon=[0,0,0]
+
 let state=-1,epoch=0,age=0,from=-1
 const points=new Float32Array(count*4),starts=new Float32Array(count*4)
 function glow(x,y,r,hex){
@@ -258,35 +261,39 @@ function pointFor(k,t,time,i,field){
  const [x,y,z]=targets[k][i]
  let X=x,Y=y,Z=z,A=1
  if(k<19){
-   const dir=i%2?1:-1,dx=x-dir*248
-   const r=.20*Math.sin(time*.64+dir*.47)
-   X=dir*248+dx*Math.cos(r)-z*Math.sin(r)
-   Y=y+Math.sin(time*.96+dir)*5
-   Z=z*Math.cos(r)+dx*Math.sin(r)
-   if(k===0&&dir<0){
-     const u=(y+109)/218
-     const theta=u*2*tau
-     const edge=55*Math.sin(theta)
-     const rel=Math.max(-1,Math.min(1,dx/(Math.abs(edge)<3?3:edge)))
-     const twist=theta+.16*Math.sin(time*.72)
-     X=-248+55*rel*Math.sin(twist)
-     Z=24*rel*Math.cos(twist)
+   const r=.15*Math.sin(time*.63)
+   X=x*Math.cos(r)-z*Math.sin(r)
+   Y=y+Math.sin(time*1.25)*3
+   Z=z*Math.cos(r)+x*Math.sin(r)
+   if(k===0){
+     // A single double helix rotates around its long axis.
+     const u=(i%2===0?1:-1),along=((i>>1)+a)/(count/2)
+     const rung=i%4===0
+     const f=rung?Math.round(along*23)/23:along
+     const radius=rung?(h-.5)*186:u*93
+     const theta=f*tau*2.12+time*.75
+     const lateral=radius*Math.sin(theta)
+     const axis=(f-.5)*398
+     X=.892*axis+.452*lateral
+     Y=-.452*axis+.892*lateral
+     Z=radius*Math.cos(theta)*.76
+   }else if(k===3){
+     const amount=ramp(t,.59+.28*h,1.42+.25*s)
+     const [sx,sy,sz]=scatter[i]
+     X=mix(X,1.71*sx,amount)
+     Y=mix(Y,1.71*sy,amount)
+     Z=mix(Z,sz,amount)
+   }else if(k===13){
+     const turn=.23*Math.sin(time*1.24)
+     X=x*Math.cos(turn)-z*Math.sin(turn)
+     Z=x*Math.sin(turn)+z*Math.cos(turn)
+   }else if(k===14){
+     X+=26*Math.sin(time*1.4+Math.round(y/118)*1.88)*Math.max(0,1-(x/211)**2)
    }
-   if(k===2||k===3){
-     if(dir>0&&dx>-84&&y<62){
-       const f=ramp(t,.22+.41*h,.99+.62*h)
-       X=248+dx*f;Y=mix(4,Y,f);Z+=Math.sin(t+a*tau)*14
-     }
-   }
-   if(k===14&&dir>0&&Math.abs(dx)<96&&Math.abs(Math.abs(y)-60)<19)X+=9*Math.sin(1.55*t)
-   if(k===16){X+=dir*(1-ramp(t,0,.95))*22}
-   // A few of the same lights carry the thought between the two drawings.
-   // Their route dips under the sun and dims in the reflection.
-   if(i%18===0){
-     const f=(time*.29+b)%1
-     X=mix(-142,142,f)
-     Y=44+31*Math.sin(tau*f+time*.48)+22*(h-.5)
-     Z=15*d;A=.64*Math.sin(Math.PI*f)
+   if(i%31===0){
+     const f=(time*.15+b)%1
+     X+=29*Math.cos(f*tau);Y+=19*Math.sin(f*tau)
+     Z=18*d;A=.58*Math.sin(Math.PI*f)
    }
  }else{
    const body=closingPoint(k-25,t,time,i)
@@ -295,12 +302,27 @@ function pointFor(k,t,time,i,field){
      const px=mark[i];X=.72*px[0];Y=.72*px[1];Z=px[2]
    }
    if(k===32&&i%4===0)Y-=111*ramp(t,.34,1.3)
-   const size=k===33?.80:k===32?.85:k===25?.87:k===29||k===30?1:.92
-   X*=size;Y=Y*size+(k===33?-56:k===32?-15:k===25?21:0)
+   const size=k===33?.84:k===32?.89:k===25?1:k===29||k===30?1.03:1
+   X*=size;Y=Y*size+(k===33?-9:k===32?23:k===25?0:0)
  }
  return [X+1.45*Math.sin(time*1.63+11*d),Y+1.9*Math.cos(time*1.42+h*17),Z,A]
 }
-let fadeOut=0
+// Project the sun using the landscape's own phase, then lay a violet
+// penumbra under the bright points. The scene stays transparent between them.
+const edge=document.createElement('canvas')
+edge.width=edge.height=48
+const edgeInk=edge.getContext('2d'),fall=edgeInk.createRadialGradient(24,24,0,24,24,24)
+for(const [x,color]of [[0,'#361253fc'],[.23,'#502063cb'],[.48,'#65246865'],[.76,'#7a36751f'],[1,'#74207500']])fall.addColorStop(x,color)
+edgeInk.fillStyle=fall;edgeInk.fillRect(0,0,48,48)
+const paint=new Float32Array(count*6)
+function lighting(width){
+ const s=frames(clamp((t-storyStop)/6.5),[[0,.06],[.32,.93],[.63,1.91],[.84,2.98],[1,3.98]])[0]
+ const height=.152-.052*Math.min(s,1)-.074*clamp(s-1)-.095*clamp(s-2)
+ const horizon=Math.max(innerHeight,innerWidth*.5625)
+ const y=(.5-.615)*innerHeight+(.11-height)*horizon
+ return [960*y/width,960*horizon/width,1-ramp(s,1.84,3.6)]
+}
+
 window.storyAfterCredits=(now,k,exit,lift)=>{
  if(k<0||k>=targets.length||exit>=.5||lift<.5){
    state=-1;surface.hidden=true;return
@@ -327,11 +349,12 @@ window.storyAfterCredits=(now,k,exit,lift)=>{
  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H)
  c.setTransform(W/960,0,0,W/960,W/2,H/2)
  const field=k>=19&&k<=24?boundsFor(k):null
+ const [sunY,lightScale,daylight]=lighting(vw)
  if(!field){
-   c.globalAlpha=turn
-   if(k<19){glow(-248,0,166,'#4e2969');glow(248,0,166,'#4e2969')}
-   else glow(0,-8,211,'#491b51')
+   c.globalAlpha=.65*turn
+   glow(0,0,232,'#471a55')
  }
+ let used=0
  const height=H*480/W
  for(let i=0;i<count;i++){
    const [a,b,h,v,q]=seeds[i],j=i*4
@@ -354,10 +377,22 @@ window.storyAfterCredits=(now,k,exit,lift)=>{
      alpha*=ramp(Math.max(bx/.81,by/.85),.98,1.15)
    }
    if(alpha<.028)continue
-   const w=(10+10*v+(q>.97?14:0))*focus
+   const glowX=x/lightScale,glowY=(y-sunY)/lightScale
+   const flare=daylight*Math.max(Math.exp(-(glowX*glowX+glowY*glowY)*50),.80*Math.exp(-glowX*glowX*52)*ramp(glowY,-.04,.11))
+   const w=(11+10*v+(q>.970?13:0)+2.2*flare)*focus
    const color=y<-50?i%3===0?1:2:x>100?i%3===0?3:2:i%3===0?0:4
-   c.globalAlpha=clamp(alpha)
-   c.drawImage(sprites[color],x-w/2,y-w/2,w,w)
+   const shade=clamp(alpha*(field?.14:.32)*(.26+1.32*flare))
+   if(shade>.04){
+     const r=w*(1.30+.39*flare)
+     c.globalAlpha=shade
+     c.drawImage(edge,x-r/2,y-r/2,r,r)
+   }
+   paint[used++]=x;paint[used++]=y;paint[used++]=w;paint[used++]=color;paint[used++]=clamp(alpha*(.90+.19*flare))
+ }
+ for(let q=0;q<used;q+=5){
+   const x=paint[q],y=paint[q+1],w=paint[q+2]
+   c.globalAlpha=paint[q+4]
+   c.drawImage(sprites[paint[q+3]],x-w/2,y-w/2,w,w)
  }
  c.globalAlpha=1
 }

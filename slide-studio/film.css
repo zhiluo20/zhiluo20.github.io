@@ -1283,9 +1283,9 @@ mask-image:radial-gradient(ellipse 64% 56% at 50% 50%,white 44%,#ffffffe3 63%,tr
 }
 
 
-#storySpark{position:absolute;left:50%;top:71.6%;transform:translate(-50%,-50%);width:min(100vw,110vh,1590px);height:56vh;pointer-events:none;z-index:2}
+#storySpark{position:absolute;left:50%;top:61.5%;transform:translate(-50%,-50%);width:min(100vw,99vh,1510px);height:56vh;pointer-events:none;z-index:2}
 #visitCommunity{z-index:3}
 #storySpark[hidden]{display:none}
-#makingCredit{top:73.5%;width:min(94vw,67vh,1150px)}
-@media(max-aspect-ratio:79/100){#makingCredit{width:min(96vw,49vh);top:73.6%}}
-@media(max-height:480px) and (orientation:landscape){#makingCredit{width:60vh;top:73%}}
+#makingCredit{top:61.5%;width:min(94vw,90vh,1250px)}
+@media(max-aspect-ratio:79/100){#makingCredit{width:min(96vw,60vh);top:61.5%}}
+@media(max-height:480px) and (orientation:landscape){#makingCredit{width:79vh;top:63%}}
