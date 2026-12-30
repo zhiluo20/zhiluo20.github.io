@@ -17,36 +17,50 @@
 <link rel="icon" href="assets/icon.webp">
 <style>html.preparing,html.preparing body{background:#000;overflow:hidden;overscroll-behavior:none;margin:0}
 html.preparing body>:not(#firstLight){visibility:hidden!important}
-#firstLight{position:fixed;inset:0;z-index:2147483600;isolation:isolate;display:grid;place-items:center;background:#000;color:#fff;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;--travel:.015;--gap:clamp(33px,6vh,66px);transition:opacity .5s ease;cursor:progress}
-#firstLight .ray{position:absolute;top:50%;left:50%;width:min(1060px,96vw,120vh);height:min(61vh,58vw,565px);transform:translate(-50%,-50%) scale(calc(.035 + .965 * var(--travel)));transition:transform .17s linear;will-change:transform}
-#firstLight .ray:before,#firstLight .ray:after,#firstLight .mist{content:"";position:absolute;inset:0}
-#firstLight .ray:before{background:radial-gradient(ellipse 4% 2% at center,#fff 0%,#fff8fd9c 20%,transparent),radial-gradient(ellipse 45% .84% at center,#fffcffff 0%,#efb7f887 14%,#ce8cf63a 48%,transparent 100%),radial-gradient(ellipse 41% 3.3% at center,#ffe6fe9e 0%,#df94fc28 32%,transparent 90%);filter:blur(.65px)}
-#firstLight .ray:after{background:radial-gradient(ellipse 44% 22% at 50% 50%,#f188ce45,transparent 87%),radial-gradient(ellipse 24% 34% at 50% 50%,#b485ff34,transparent 92%);filter:blur(15px);animation:glimmer 2.2s ease-in-out infinite alternate}
-#firstLight .mist{background:radial-gradient(ellipse min(34vw,295px) min(20vh,144px) at center,#874d9d34,transparent);opacity:calc(.12 + .88 * var(--travel))}
-#firstLight .point{position:relative;width:4px;height:4px;animation:lightPulse 1.48s ease-in-out infinite;border-radius:100%;background:white;box-shadow:0 0 8px 3px #fff8fd,0 0 27px 10px #ecb1ee99,0 0 55px 13px #994df449}
-#firstLight .point:before{content:"";position:absolute;inset:-34px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#ffe7fc99 5%,#f1acff32 20%,transparent 67%);mix-blend-mode:screen}
-@keyframes lightPulse{
- 0%,100%{opacity:.64;transform:scale(.78)}
- 16%{opacity:1;transform:scale(1.34)}
- 34%{opacity:.57;transform:scale(.74)}
- 48%{opacity:.98;transform:scale(1.18)}
- 76%{opacity:.76;transform:scale(.94)}
-}
-#lightTrack{position:absolute;left:50%;top:calc(50% + var(--gap));transform:translateX(-50%);width:clamp(136px,min(40vw,24vh),224px);height:3px;background:rgba(222,202,243,.2);border-radius:12px;pointer-events:none}
-#lightFill{display:block;position:relative;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ae8bea,#eda4dc 66%,#ffe4f6 94%,#fff);box-shadow:0 0 10px #eaa7ff69}
-#firstLight:not([aria-valuenow="0"]) #lightFill:after{content:"";position:absolute;right:0;top:0;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 6px 1px #ffd6f4cc}
-#firstLight.failed :is(.point,.ray:after){animation:none}
-#loadNumber,#retryLight{position:absolute;left:50%;top:calc(50% + var(--gap) + clamp(12px,1.8vh,18px));transform:translateX(-50%);margin:0;color:#ecdfefdb;font-size:clamp(12px,1.02vw,17px);font-weight:450;letter-spacing:.06em;font-variant-numeric:tabular-nums;line-height:1.5;text-align:center}
+#firstLight{position:fixed;inset:0;z-index:2147483600;isolation:isolate;display:grid;place-items:center;background:#000;color:#fff;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;--travel:0;--gap:clamp(50px,9.2vh,94px);transition:opacity .79s cubic-bezier(.39,0,.21,1);cursor:progress}
+#firstLight .mist,#firstLight .ray,#firstLight .point{position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;mix-blend-mode:screen}
+#firstLight .mist{width:min(135vw,132vh,1300px);aspect-ratio:1.52;background:
+ radial-gradient(ellipse 30% 31% at 57% 49%,#ce488733,#b7287924 22%,#8d166517 41%,#58164d08 65%,transparent 98%),
+ radial-gradient(ellipse 38% 35% at 42% 52%,#7450e948,#7030c92c 21%,#6024a519 40%,#4318730a 62%,transparent 95%);
+ animation:breathingAir 4.2s cubic-bezier(.45,0,.55,1) -.24s infinite alternate}
+#firstLight .mist:before,#firstLight .mist:after,#firstLight .ray:before,#firstLight .ray:after,#firstLight .point:before,#firstLight .point:after{content:"";position:absolute;inset:0;mix-blend-mode:screen}
+#firstLight .mist:before{rotate:-17deg;background:radial-gradient(ellipse 36% 13%,#db87f15c,#ae65d52e 25%,#6a379216 51%,transparent 96%);animation:driftingVeil 6.8s ease-in-out -2.4s infinite alternate}
+#firstLight .mist:after{rotate:22deg;background:radial-gradient(ellipse 32% 15%,#aa8aff45,#ac49c523 26%,transparent 80%)}
+#firstLight .ray{width:min(96vw,120vh,1136px);height:clamp(85px,22vmin,218px);scale:calc(.42 + var(--travel)*.58) 1;transition:scale .62s cubic-bezier(.25,.6,.3,1)}
+#firstLight .ray:before{background:
+ radial-gradient(ellipse 43% 1.2% at 50% 50%,#fff,#ffd9ffb8 4%,#ed90eb60 16%,#bf59e632 29%,#ac55cf12 57%,transparent 99%),
+ radial-gradient(ellipse 42% 5% at 50% 50%,#ffd7fcaf,#ec9cfa65 9%,#ba7bea28 30%,#a854c80b 62%,transparent 97%);
+ animation:lightLine 2.05s cubic-bezier(.45,0,.55,1) -.66s infinite alternate}
+#firstLight .ray:after{background:radial-gradient(ellipse 28% 23%,#fff7fdd9 0%,#fca8f786 6%,#f19add54 14%,#c26bdf28 32%,#a556d80c 55%,transparent 94%);animation:lightLine 2.05s cubic-bezier(.45,0,.55,1) -.47s infinite alternate}
+#firstLight .point{width:clamp(160px,29vmin,268px);aspect-ratio:1;
+ background:radial-gradient(ellipse 47% 44%,#fff 0%,#fff6ffed 2%,#ffe1ffad 4%,#f3b5ff75 8%,#e5a5f04a 15%,#cc79e629 24%,#a856cc13 40%,#7434ba07 60%,transparent 98%);
+ animation:coreBloom 2.05s cubic-bezier(.48,0,.52,1) -.88s infinite alternate}
+#firstLight .point:before{background:radial-gradient(ellipse 31% 21%,#fff 0%,#fff9ffda 4%,#ffdfff8c 12%,#f2bdf858 21%,#ee99e22b 36%,#ce86e913 53%,transparent 96%)}
+#firstLight .point:after{background:radial-gradient(ellipse 8% 5%,#fff 0%,#fff 16%,#fff6ffb5 36%,#ffeaff4d 63%,transparent 100%)}
+@keyframes breathingAir{from{opacity:.57;transform:scale(.84) rotate(-4deg)}to{opacity:.96;transform:scale(1.15) rotate(6deg)}}
+@keyframes driftingVeil{from{transform:rotate(-10deg) scale(.85)}to{transform:rotate(13deg) scale(1.12)}}
+@keyframes lightLine{from{opacity:.53;transform:scale(.74,.79)}to{opacity:.98;transform:scale(1.07,1.19)}}
+@keyframes coreBloom{from{opacity:.67;transform:scale(.69)}to{opacity:1;transform:scale(1.13)}}
+#lightTrack{position:absolute;left:50%;top:calc(50% + var(--gap));transform:translateX(-50%);width:clamp(154px,min(42vw,28vh),236px);height:4px;background:rgba(207,177,234,.17);border-radius:9px;pointer-events:none;transition:opacity .25s ease}
+#lightFill{display:block;position:relative;width:0;height:100%;border-radius:inherit;overflow:hidden;isolation:isolate;background:linear-gradient(98deg,#9659ff 0%,#bc78ff 28%,#dc7cfa 52%,#ff8ed4 82%,#ffc3ea 100%);box-shadow:0 0 6px #dc87ff7a,0 0 16px #ed73ce40}
+#lightFill:after{content:"";position:absolute;inset:0;background:linear-gradient(103deg,transparent 23%,#fff3fd26 34%,#fff7ffb0 45%,white 50%,#fff1ffa1 55%,#ffdbf729 65%,transparent 77%);mix-blend-mode:screen;animation:sweepGlow 1.68s cubic-bezier(.25,.12,.44,.94) -.37s infinite}
+@keyframes sweepGlow{0%{transform:translateX(-85%)}84%,100%{transform:translateX(90%)}}
+#loadNumber,#retryLight{position:absolute;left:50%;top:calc(50% + var(--gap) + clamp(13px,2vh,19px));transform:translateX(-50%);margin:0;color:#f6eaffda;font-size:clamp(12px,1.06vw,17px);font-weight:450;letter-spacing:.06em;font-variant-numeric:tabular-nums;line-height:1.5;text-align:center;transition:opacity .21s ease}
 #retryLight{padding:8px 16px;border:1px solid #fff5;border-radius:30px;background:#39284266;cursor:pointer;color:white}
 #firstLight.departing{opacity:0;pointer-events:none}
-@keyframes glimmer{to{transform:scale(1.14,1.32);opacity:.7}}
-@media(prefers-reduced-motion:reduce){#firstLight .point,#firstLight .ray,#firstLight .ray:after,#firstLight{animation:none;transition:none}}
+#firstLight.departing :is(#lightTrack,#loadNumber){opacity:0}
+#firstLight.departing .point{scale:1.72;transition:scale .79s cubic-bezier(.4,0,.5,1)}
+#firstLight.departing .mist{scale:1.5;transition:scale .9s cubic-bezier(.4,0,.5,1)}
+#firstLight.failed *,#firstLight.failed *:before,#firstLight.failed *:after{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#firstLight,#firstLight *,#firstLight *:before,#firstLight *:after{animation:none!important;transition:none!important}}
 </style>
 <script>window.studioBoot=(()=>{
  const page=document.documentElement
  page.classList.add('preparing')
  const epoch=performance.now()
- const sizes={styles:78661,code:233098,icon:506118,sky:151770,keys:79308,model:736793}
+ const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches
+ let lastProgress=epoch
+ const sizes={styles:80924,code:236241,icon:506118,sky:151770,keys:79308,model:736793}
  const total=Object.values(sizes).reduce((a,b)=>a+b,0)
  const finished=new Set(),progress={},assets={geometry:undefined}
  const deep=!!location.hash&&location.hash!=='#intro'
@@ -75,8 +89,12 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
   if(failed||done)return
   const box=byId('firstLight')
   if(!box||!byId('loadNumber')){frame=requestAnimationFrame(draw);return}
-  const step=deep||matchMedia('(prefers-reduced-motion: reduce)').matches?100:(now-epoch)/5.9
-  rendered=Math.max(rendered,Math.min(target,step))
+  const dt=Math.min(.056,Math.max(0,(now-lastProgress)*.001))
+  lastProgress=now
+  // Only bytes already received can be shown. Smooth isolated network chunks.
+  const ease=1-Math.exp(-dt*10)
+  const next=rendered+Math.min((target-rendered)*ease,dt*174)
+  rendered=(deep||quiet||target-next<.14)?target:Math.max(rendered,next)
   const n=Math.floor(rendered)
   if(byId('loadNumber').textContent!==n+'%'){
    byId('loadNumber').textContent=n+'%'
@@ -89,9 +107,9 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
     setTimeout(()=>{
       page.classList.remove('preparing')
       launch()
-      box.classList.add('departing')
-      setTimeout(()=>box.remove(),540)
-    },deep?0:230)
+      if(deep||quiet)box.remove()
+      else requestAnimationFrame(()=>{box.classList.add('departing');setTimeout(()=>box.remove(),860)})
+    },deep||quiet?0:120)
   }else if(rendered<target)frame=requestAnimationFrame(draw)
  }
  function update(key,fraction=1){
@@ -143,11 +161,11 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
   }}
 })()
 </script>
-<link rel="stylesheet" href="film.css?v=prism-d" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
+<link rel="stylesheet" href="film.css?v=prism-j" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
 <link rel="license" href="uiverse-LICENSE.txt" title="UIverse · Galahhad">
 <link rel="author" href="sources.txt" title="素材来源">
 <link rel="license" href="liquidgl-LICENSE.txt" title="liquidGL · NaughtyDuk">
-<script defer src="film.js?v=prism-d" onerror="studioBoot.fail()"></script>
+<script defer src="film.js?v=prism-j" onerror="studioBoot.fail()"></script>
 </head>
 <body>
 <div id="firstLight" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -412,6 +430,7 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
     <button id="visitCommunity" type="button" aria-controls="community">GitHub、赞助与合作 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg></button>
   </section>
   <section id="community" aria-label="GitHub 项目、赞助与合作">
+    <div id="communityRow">
     <article class="projectInfo">
       <div class="emblem">
         <svg viewBox="0 0 24 24" aria-hidden="true" class="gitMark" focusable="false">
@@ -483,6 +502,7 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
       <p>产品集成、内容共创与品牌合作。</p>
       <div class="projectActions"><a href="mailto:support@mecury.co.uk?subject=Slide%20Studio%20%E5%90%88%E4%BD%9C%E6%B4%BD%E8%B0%88" title="support@mecury.co.uk">联系团队 <span aria-hidden="true">↗</span></a></div>
     </article>
+    </div>
   <nav id="siteLinks" aria-label="支持与条款"><a href="support/">支持</a><a href="privacy/">隐私政策</a><a href="terms/">用户协议</a><a href="en/support/" lang="en">English support</a><a href="/">Mecury ↗</a></nav>
   </section>
 <dialog id="plotDialog" aria-labelledby="largeTitle">

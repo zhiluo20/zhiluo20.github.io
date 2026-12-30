@@ -688,7 +688,7 @@ function stageCard(index){
     try{resultGL=makeSunset()}catch{resultUnavailable=true}
  }
  if(resultGL){
-   resultGL([-.17,.37,1.09,2.99][index],12+index,10,holder,640)
+   resultGL([-.17,.37,1.09,2.32][index],12+index,10,holder,640)
    g.drawImage(holder.firstElementChild,0,0,640,360)
  }else{
    const c=g.createLinearGradient(0,0,0,360)
@@ -820,7 +820,7 @@ function recordSettings(g,cn){
 }
 
 function liveReview(g,at,slide){
- g.save();g.translate(1116+(1-slide)*530,33)
+ g.save();g.translate(1116+(1-slide)*514,33)
  const p=ramp(talkTime(at),31.91,32.34)
  const record=1-ramp(talkTime(at),26.77,27.12)
  const review=p>=.5
@@ -943,8 +943,8 @@ function speakerChrome(g){
  rectPaint(g,420,7,43,5,3,'#ffffff88')
  symbol(g,'menu',35,40,20)
  label(g,english?'Notes':'演讲稿',56,40,16.5,600)
- symbol(g,'screen',622,40,16,'#b5b7bf99')
- label(g,english?'LEN S24e-10 · Full screen':'LEN S24e-10 · 全屏',639,40,13.2,470,'#acaab1')
+ symbol(g,'screen',english?591:622,40,16,'#b5b7bf99')
+ label(g,english?'LEN S24e-10 · Full screen':'LEN S24e-10 · 全屏',english?607:639,40,13.2,470,'#acaab1')
  label(g,english?'A−':'小',789,40,13,520,'#fff','center')
  label(g,english?'A+':'大',840,40,15,520,'#fff','center')
 }
@@ -997,6 +997,9 @@ function speakerPanel(g,at,ms,hideVoice=false){
        if(alpha<=0)return
        g.save();g.globalAlpha=alpha
        const exist=j>=0&&j<4
+       const focusPreview=(a,b)=>ramp(moment,a,a+.092)*(1-ramp(moment,b,b+.11))
+       const dim=(dir>0?focusPreview(6.10,7.12):0)+focusPreview(9.76,11.03)+focusPreview(13.49,14.37)
+       if(exist&&dim>0)g.globalAlpha*=1-.43*dim
        bezel(g,14,43,404,228,8,()=>{
          if(exist)slideImage(g,j,14,43,404,228)
          else{
@@ -1051,11 +1054,11 @@ function fitLens(view,sec,aspect){
 const speakerWork=makeSurface(1632,960)
 function readingBounds(w,h,at){
  const side=assistSlide(at)
- const slim=1-ramp(w/h,.71,1.38)
- const s=Math.min(w/(1632-700*slim),h/(960+slim*(360+510*side)))*(1-.255*slim*side)
+ const slim=w<h?1:0
+ const s=slim?Math.min(w/932,h/(1320+510*side))*(1-.255*side):Math.min(w/1632,h/960)
  const shifted=374-260*side
- const overviewY=mix(h/2,h*(.52-.258*side),slim)
- const center=mix(816,shifted+442,slim)
+ const overviewY=slim?h*(.52-.258*side):h/2
+ const center=slim?shifted+442:816
  return {slim,s,shifted,center,originX:w*.5-center*s,originY:overviewY-480*s}
 }
 function displayScene(g,w,h,at,ms){
@@ -1065,9 +1068,9 @@ function displayScene(g,w,h,at,ms){
  const voice=voiceVisibility(at)
  const base=speakerWork
  base.setTransform(1,0,0,1,0,0)
- speakerPanel(base,at,ms,slim>.001)
+ speakerPanel(base,at,ms,slim===1||Math.abs(w/h-1.7)>=.015)
  const from=base.canvas
- if(slim<=.001&&w/h<1.84){
+ if(!slim&&Math.abs(w/h-1.7)<.015){
    if(Math.abs(originY)>1||Math.abs(originX)>1)auditoriumBackdrop(g,w,h)
    g.drawImage(from,originX,originY,1632*s,960*s);return
  }
@@ -1083,16 +1086,16 @@ function displayScene(g,w,h,at,ms){
    const height=888-256*slim*(1-question)
    const k=mix(s,Math.min(w*.935/504,(h-(originY+998*s)-h*.08)/height),slim)
    if(k>.001){
-    const x=mix(originX+1116*s,(w-504*k)/2,slim)+(1-side)*w
+    const x=slim?(w-504*k)/2+(1-side)*w:originX+1116*s
     g.save();g.globalAlpha=side
     panel(1116,33,504,height,x,mix(originY+33*s,originY+998*s,slim),k)
     g.restore()
    }
  }
- if(voice>0&&slim>.001)listenStrip(g,at,ms,voice,w,h)
+ if(voice>0)listenStrip(g,at,ms,voice,w,h,slim?safeStripScale(w,h):s)
 }
-function listenStrip(g,at,ms,record,w,h){
- const scale=Math.min(w*.94/1142.4,h*.7/261.45)
+function safeStripScale(w,h){return Math.min(w*.94/1142.4,h*.7/261.45)}
+function listenStrip(g,at,ms,record,w,h,scale){
  g.save();g.translate(w/2,h/2);g.scale(scale,scale);g.translate(-816,-480)
  g.globalAlpha=record
  g.fillStyle='rgba(0,0,0,.62)';g.fillRect(-4000,-4000,10000,10000)
@@ -1162,7 +1165,7 @@ void main(){
  }
  vec3 q=p-cameraView[0].xyz;
  float d=dot(q,cameraView[3].xyz);
- gl_Position=vec4(dot(q,cameraView[1].xyz)*cameraView[1].w,dot(q,cameraView[2].xyz)*cameraView[2].w+cameraView[3].w*d,2.*(d-.06)*75./74.94-d,d);
+ gl_Position=vec4(dot(q,cameraView[1].xyz)*cameraView[1].w+cameraView[0].w*d,dot(q,cameraView[2].xyz)*cameraView[2].w+cameraView[3].w*d,2.*(d-.06)*75./74.94-d,d);
  data=info;extra=detail.xz;
 }`
 const stageFS=`#version 300 es
@@ -1638,9 +1641,25 @@ function connectHall(binary){
  uniform sampler2D scene;
  uniform highp sampler2D depth;
  uniform float focus,aperture;
+ uniform vec4 shutter;
+ uniform vec3 windowLens;
  out vec4 pixel;
  float distanceAt(vec2 q){float z=texture(depth,q).r;return 4.5/max(.0001,75.-z*74.94);}
  void main(){
+   if(shutter.w>0.){
+     // Centre-weighted samples along the actual apparent motion. Overscan
+     // matches the physical frustum and keeps every tap inside the scene.
+     vec2 path=(uv-windowLens.xy)*shutter.z+shutter.xy;
+     vec2 drift=clamp(path,vec2(-.072),vec2(.072));
+     vec3 sum=vec3(0.);float total=0.;
+     for(int i=0;i<13;i++){
+       float t=(float(i)-6.)/6.;
+       float weight=1.-.68*t*t;
+       vec2 samplePos=.5+(uv-.5+drift*t*.5)/windowLens.z;
+       sum+=weight*texture(scene,samplePos).rgb;total+=weight;
+     }
+     pixel=vec4(sum/total,1.);return;
+   }
    vec3 c=texture(scene,uv).rgb;
    float error=max(0.,1.-focus/max(.001,distanceAt(uv)));
    float blur=aperture*smoothstep(.18,.83,error);
@@ -1668,7 +1687,7 @@ function connectHall(binary){
  }
  gl.linkProgram(post)
  if(!gl.getProgramParameter(post,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(post))
- const lens=Object.fromEntries(['scene','depth','focus','aperture'].map(k=>[k,gl.getUniformLocation(post,k)]))
+ const lens=Object.fromEntries(['scene','depth','focus','aperture','shutter','windowLens'].map(k=>[k,gl.getUniformLocation(post,k)]))
  const depthPass=gl.createFramebuffer(),focusMaps=[gl.createTexture(),gl.createTexture()]
  // Resolve coverage before the depth-of-field pass. Antialiasing of
  // the default buffer alone does not affect offscreen depth rendering.
@@ -1677,8 +1696,8 @@ function connectHall(binary){
  const samples=Math.max(0,...Array.from(sampleCounts(gl.RGBA8)).filter(v=>v<=4&&depthCounts.includes(v)))
  const multi=gl.createFramebuffer(),surfaces=[gl.createRenderbuffer(),gl.createRenderbuffer()]
  let multisampling=false,depthWidth=-1
- function prepareFocus(sec,w,h){
-   if(sec<=10.4||sec>=18.82)return false
+ function prepareFocus(sec,w,h,streak){
+   if(!streak&&(sec<=10.4||sec>=18.82))return false
    gl.bindFramebuffer(gl.FRAMEBUFFER,depthPass)
    if(depthWidth!==w+h*65536){
      for(let i=0;i<2;i++){
@@ -1705,7 +1724,7 @@ function connectHall(binary){
    gl.bindFramebuffer(gl.FRAMEBUFFER,multisampling?multi:depthPass)
    return true
  }
- function composeFocus(sec,matrix){
+ function composeFocus(sec,matrix,streak,overscan){
    if(multisampling){
      const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,multi)
@@ -1715,6 +1734,9 @@ function connectHall(binary){
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null)
    gl.useProgram(post);gl.disable(gl.DEPTH_TEST)
    gl.uniform1i(lens.scene,5);gl.uniform1i(lens.depth,6)
+   const p=passage
+   gl.uniform4f(lens.shutter,p.dx,p.dy,p.dz,streak?p.amount:0)
+   gl.uniform3f(lens.windowLens,p.x,p.y,overscan)
    gl.uniform1f(lens.focus,Math.hypot(matrix[0],matrix[1]-1.1770421,matrix[2]-4.2867556))
    gl.uniform1f(lens.aperture,ramp(sec,10.4,14.6)*(1-ramp(sec,17.4,18.82)))
    gl.drawArrays(gl.TRIANGLES,0,3)
@@ -1723,7 +1745,7 @@ function connectHall(binary){
 
  const screenContent=makeSurface(1632,960)
  let monitorLanguage=null
- let previousShot=-1,prevWidth=0,prevHeight=0,frontState=-1
+ let previousShot=-1,prevWidth=0,prevHeight=0,frontState=-1,previousPass=''
  return (sec,box,ms,front=-1)=>{
 
   const a=innerWidth/innerHeight
@@ -1733,7 +1755,9 @@ function connectHall(binary){
   const fx=mix(1,lens.cropX,lens.center),fy=mix(1,lens.cropY,lens.center)
   const letter=english+'|'+fx.toFixed(4)+'|'+fy.toFixed(4)
   const fresh=width!==prevWidth||height!==prevHeight||monitorLanguage!==letter
-  if(!fresh&&previousShot===sec&&frontState===front)return true
+  const pass=front<0?'ride':passage.scale.toFixed(6)+'/'+passage.amount.toFixed(5)
+  if(!fresh&&previousShot===sec&&frontState===front&&pass===previousPass)return true
+  previousPass=pass
   if(!texStamp||sec<12.8)paintLED(ms,front>=0)
   if(!texStamp||frontState!==front){lightFromScreen();texStamp='ready'}
   frontState=front
@@ -1751,7 +1775,16 @@ function connectHall(binary){
   const f=Math.max(0,Math.min(1139.999,sec*60)),i=Math.floor(f)
   for(let k=0;k<16;k++)view[k]=mix(path[16*i+k],path[16*(i+1)+k],f-i)
   fitLens(view,sec,a)
-  const focused=prepareFocus(sec,width,height)
+  const streak=front>=0&&passage.amount>0
+  const focused=prepareFocus(sec,width,height,streak)
+  const overscan=focused&&streak?1.09:1
+  view[3]=0
+  if(front>=0){
+    view[7]*=passage.scale/overscan
+    view[11]*=passage.scale/overscan
+    view[3]=(2*passage.x-1)/overscan
+    view[15]=(2*passage.y-1)/overscan
+  }
   gl.uniformMatrix4fv(u.cameraView,false,view)
   gl.uniform1f(u.tm,sec);gl.uniform2f(u.dims,width,height)
   gl.clearColor(.012,.017,.025,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
@@ -1766,7 +1799,7 @@ function connectHall(binary){
     gl.bindVertexArray(set.vao);gl.drawElementsInstanced(gl.TRIANGLES,set.count,gl.UNSIGNED_SHORT,0,set.num)
     gl.disable(gl.BLEND);gl.depthMask(true)
   }
-  if(focused)composeFocus(sec,view)
+  if(focused)composeFocus(sec,view,streak,overscan)
   return true
  }
 }
@@ -1869,7 +1902,7 @@ void main(){
    n=normalize(norm);
    vec3 q=p-view[0].xyz;
    float d=dot(q,view[3].xyz);
-   gl_Position=vec4(dot(q,view[1].xyz)*view[1].w,dot(q,view[2].xyz)*view[2].w+view[3].w*d,2.*(d-.06)*75./74.94-d,d);
+   gl_Position=vec4(dot(q,view[1].xyz)*view[1].w+view[0].w*d,dot(q,view[2].xyz)*view[2].w+view[3].w*d,2.*(d-.06)*75./74.94-d,d);
  }else{
    float a=cos(.18),b=sin(.18);
    if(up){
@@ -2086,14 +2119,26 @@ function mountMachine(at,box,ms){
   try{deviceDraw=initDesk()}catch(error){deviceUnavailable=true;console.warn(error.message)}
  }
  const real=!!deviceDraw&&!deviceUnavailable&&showCase
- const dim=1-ramp(at,launchTime,launchTime+.43)
+ const dim=1-ramp(at,launchTime+.065,launchTime+.302)
+ const exitAmount=at<launchTime?0:ramp(at,launchTime+.015,launchTime+.30)
+ const blur=reduce||at<launchTime||at>launchTime+.31?0:Math.min(1,passage.amount+.96*exitAmount)
+ machine.style.filter=blur>0?'blur('+(blur*Math.min(18,innerWidth*.025))+'px)':''
+ machine.style.transform=blur>0?'scale('+(1+blur*.07)+')':''
  show(machine,real?dim:0)
  show(mist,zoom)
  if(zoom>0){
    if(mist.width!==bg.width){mist.width=bg.width;mist.height=bg.height}
    blueHour.drawImage(bg,0,0)
  }
- if(real)deviceDraw(box,at)
+ if(real&&dim>0){
+   if(at<launchTime)deviceDraw(box,at)
+   else{
+     const mag=passage.scale*box.dest.width/box.start.width
+     const dx=innerWidth*passage.x-box.start.width*mag/2
+     const dy=innerHeight*(1-passage.y)-box.start.width*mag*.28125
+     deviceDraw({x:dx-(box.start.left-box.x)*mag,y:dy-(box.start.top-box.y)*mag,w:box.w*mag,h:box.h*mag},at)
+   }
+ }
  screenBay.classList.toggle('usingDevice',desk&&(real||zoom===1))
  if(at>=2.97&&at<8.44){
    if(real&&zoom>.001)drawUI.drawImage(machine,(innerWidth-box.ww)*.5*machine.width/innerWidth,(innerHeight-box.bayHeight)*.5*machine.height/innerHeight,box.ww*machine.width/innerWidth,box.bayHeight*machine.height/innerHeight,0,0,1720,920)
@@ -2210,12 +2255,27 @@ function onStageControls(at){
  }
 }
 
+const passage={scale:1,x:0,y:0,dx:0,dy:0,dz:0,stamp:-1000,amount:0}
+function moveToStage(ms,step,x,y,z){
+ const p=passage
+ const dt=(ms-p.stamp)/1000
+ const live=!reduce&&step>0&&step<1&&dt>0&&dt<.15
+ const portion=live?Math.min(2,.046/Math.max(dt,.008)):0
+ const blend=live?1-Math.exp(-dt*26):1
+ p.dx=mix(p.dx,Math.max(-.048,Math.min(.048,(x-p.x)*portion)),blend)
+ p.dy=mix(p.dy,Math.max(-.048,Math.min(.048,(y-p.y)*portion)),blend)
+ p.dz=mix(p.dz,Math.max(-.111,Math.min(.111,(z-p.scale)*portion/z)),blend)
+ p.x=x;p.y=y;p.scale=z;p.stamp=ms
+ const envelope=Math.sin(Math.PI*step)
+ p.amount=live?Math.min(1,15*Math.hypot(p.dx,p.dy,p.dz))*envelope:0
+ if(p.amount<.002)p.amount=0
+}
 function paintStage(now,at,box,touring=false){
  const step=reduce?1:ramp(at,launchTime,stageOpen)
  const elapsed=stageClock(at)
  const channel=elapsed<10.30?0:elapsed<21.82?1:elapsed<32.14?2:3
 
- const rigIn=ramp(step,.08,.78)
+ const rigIn=ramp(step,.048,.406)
  theatre.style.opacity=String(rigIn)
 
  const {start,dest}=box
@@ -2224,9 +2284,8 @@ function paintStage(now,at,box,touring=false){
  // Project the whole auditorium from the same corners as the slide, so
  // that the surrounding frame never slides independently of the artwork.
  const mag=width/dest.width
- const dx=left+width*.5-(dest.left+dest.width*.5)
- const dy=top+width*.28125-innerHeight*.5-(dest.top+dest.width*.28125-innerHeight*.5)*mag
- theatre.style.transform='translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) scale('+mag+')'
+ if(!touring)moveToStage(now,step,(left+width*.5)/innerWidth,1-(top+width*.28125)/innerHeight,mag)
+ theatre.style.transform='none'
  projection.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+(width/1600)+')'
  show(projection,1)
  const progress=.91+.09*ramp(elapsed,2.8,6.2)+ramp(elapsed,10.24,15.80)+ramp(elapsed,21.72,27.55)+ramp(elapsed,32.05,37.15)
@@ -2250,11 +2309,9 @@ function paintStage(now,at,box,touring=false){
    if(visible){
      show(theatre,0)
      sceneView.style.opacity=String(rigIn)
-     sceneView.style.transform=step>=1?'':'translate3d('+dx+'px,'+dy+'px,0) scale('+mag+')'
-   }else {
-     const scale=width/(box.sw*.68)
-     theatre.style.transform='translate(-50%,-50%) translate3d('+(left+width/2-innerWidth/2)+'px,'+(top+width*.28125-innerHeight/2+box.sh*.072*scale)+'px,0) scale('+scale+')'
+     sceneView.style.transform='none'
    }
+
  }
 }
 function renderReel(at,now){
@@ -2308,11 +2365,21 @@ function renderReel(at,now){
      if(at>=3.91&&at<=5.89)texture((now-started)*.001)
      else notebookUI(at,now)
    }else if(i===2)drawBuild(at,now,box)
-   else {sizeUI(1720,920);editorChrome(drawUI,at,now);slideImage(drawUI,0,581,112,731,411)}
+   else if(at<launchTime+.31){
+     sizeUI(1720,920);editorChrome(drawUI,at,now)
+     drawUI.save();drawUI.globalAlpha=1-ramp(at,launchTime,launchTime+.195)
+     for(let k=0;k<4;k++){
+       const y=124+92*k
+       bezel(drawUI,395,y,120,68,7,()=>slideImage(drawUI,k,395,y,120,68))
+       label(drawUI,'0'+(k+1),374,y+5,8.9);label(drawUI,(english?slideNamesEN:slideNames)[k],395,y+79,7.4)
+     }
+     drawUI.restore()
+     slideImage(drawUI,0,581,112,731,411)
+   }
    mountMachine(at,box,now)
  }else{
    screenBay.classList.remove('usingDevice')
-   show(machine,0);show(mist,0)
+   show(machine,0);show(mist,0);machine.style.filter='';machine.style.transform=''
    if(i===4)tour(at,now)
    else if(i===5)viewNotes(at,now)
    else surfaceUI.hidden=true
@@ -2367,6 +2434,7 @@ function fromScroll(f){
 const duration=()=>document.documentElement.scrollHeight-heightOnScroll
 let heightOnScroll=innerHeight,widthOnScroll=innerWidth
 function retainFrame(){
+ if(!reading||!studioBoot.started)return
  if(widthOnScroll===innerWidth&&Math.abs(innerHeight-heightOnScroll)<165&&matchMedia('(pointer:coarse)').matches){
    invalidate()
    return
@@ -2993,6 +3061,7 @@ function storyTarget(index){
  return index<0?storyStart-1.65:index>=storyCount?end:storyBeat(index)
 }
 function canPage(dir,dy){
+ if(!reading||!studioBoot.started)return false
  if(plotPanel.open)return false
  if(goal>=storyStart-.015&&goal<=end)return true
  return dir>0&&(goal>=storyStart-1.85||scrollY+dy>=reading.top)
@@ -3088,7 +3157,7 @@ addEventListener('keydown',e=>{
 })
 
 el('scroll').onclick=()=>scrollClosing(2.365)
-addEventListener('scroll',()=>{if(innerHeight!==heightOnScroll&&!matchMedia('(pointer:coarse)').matches){retainFrame();return}if(!auto){goal=userPosition(fromScroll(clamp(scrollY/duration())));if(goal>1.45)first=false;invalidate()}},{passive:true})
+addEventListener('scroll',()=>{if(!reading||!studioBoot.started)return;if(innerHeight!==heightOnScroll&&!matchMedia('(pointer:coarse)').matches){retainFrame();return}if(!auto){goal=userPosition(fromScroll(clamp(scrollY/duration())));if(goal>1.45)first=false;invalidate()}},{passive:true})
 for(const type of ['wheel','touchstart','pointerdown'])addEventListener(type,e=>{if(type==='wheel'||!e.target.closest('button,a,input'))stop()},{passive:true})
 addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.target.closest('button,a,input,select,textarea'))return
@@ -4391,7 +4460,7 @@ function tick(now){
 
 addEventListener('resize',retainFrame)
 for(const img of [markSource,sky,poster])img.addEventListener("load",()=>{invalidate()})
-const anchors={activity:6.04,progress1:6.30,progress2:6.97,closing:6.11,monitor:14.1322,handoff:14.54,switching:17.407,reviewMid:17.449,log:17.20,compact:3.16,expand1:3.170,expand2:3.177,expand3:3.201,expanded:3.31,shrink:6.14,menu:3.403,build2:7.12,transcript:16.693,recap:17.84,notes1:15.09,notes2:15.4,notes3:15.68,notes4:15.945,match:12.62473684,smile:3.045,blink:2.351,near:14.25184210526,aisle:13.23,lectern:13.72,behind:14.15,tunnel:14.43,exit:14.598,hint:4.25,typing:5.16,send:5.67,thinking:5.89,forming:6.15,peek:2.365,fly:2.685,dock:3.13,avatar:1.92,enter:8.78,compose:2.365,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.19,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.91,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
+const anchors={entry1:8.61,entry2:8.71,entry3:8.84,entry4:9.01,activity:6.04,progress1:6.30,progress2:6.97,closing:6.11,monitor:14.1322,handoff:14.54,switching:17.407,reviewMid:17.449,log:17.20,compact:3.16,expand1:3.170,expand2:3.177,expand3:3.201,expanded:3.31,shrink:6.14,menu:3.403,build2:7.12,transcript:16.693,recap:17.84,notes1:15.09,notes2:15.4,notes3:15.68,notes4:15.945,match:12.62473684,smile:3.045,blink:2.351,near:14.25184210526,aisle:13.23,lectern:13.72,behind:14.15,tunnel:14.43,exit:14.598,hint:4.25,typing:5.16,send:5.67,thinking:5.89,forming:6.15,peek:2.365,fly:2.685,dock:3.13,avatar:1.92,enter:8.78,compose:2.365,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.19,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.91,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
 function openScene(){
  const name=location.hash.slice(1)
  if(Object.hasOwn(anchors,name)){jump(anchors[name]);if(name==='avatar'&&!reduce){auto=true;demoStop=3.21}if(name==='unfold'&&!reduce){auto=true;demoStop=featureAt+39.85}if(name==='edit')demoStop=100.46;if((name==='edit'||name==='creative')&&!reduce)auto=true}

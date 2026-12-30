@@ -1189,3 +1189,43 @@ html:lang(en) #agentHistory .taskLine:last-child{top:520px}
  body:has(#reel[data-clip="5"]:not([inert])) #copyright{opacity:0}
  body:has(#reel[data-clip="5"]:not([inert])) #top:not(:focus-within):not(:hover){pointer-events:none}
 }
+
+/* Keep the three destinations centred as a unit, separate from the legal links. */
+#communityRow{display:flex;align-items:center;justify-content:center;flex-shrink:0;transform:scale(.5);transform-origin:50% 50%}
+#communityRow .projectActions a{position:relative}
+#communityRow .projectActions a:before{content:"";position:absolute;inset:-14px 0;border-radius:inherit}
+#community article+article:before{width:2px}
+@media(max-aspect-ratio:89/100){
+ #communityRow{display:contents}
+ #community .emblem{width:min(10.5vw,6vh);height:min(10.5vw,6vh);justify-self:center}
+ #community article{grid-template-columns:18% 1fr;column-gap:3%}
+ #community article+article:before{width:100%;height:1px}
+ #community h2,html:lang(en) #community h2{font-size:clamp(17px,4.8vw,25px)}
+ #community p{margin:.32em 0 .57em}
+ #community .projectActions a{min-height:34px}
+ #communityRow .projectActions a:before{inset:-5px 0}
+}
+@media(max-width:780px),(max-aspect-ratio:89/100){
+ #bar{
+   display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+   align-items:center;min-height:44px;column-gap:clamp(4px,1.3vw,10px);
+   left:max(clamp(11px,4.8vw,24px),env(safe-area-inset-left));right:max(clamp(11px,4.8vw,24px),env(safe-area-inset-right));
+   bottom:calc(clamp(12px,2.2vh,23px) + env(safe-area-inset-bottom));
+   line-height:1.2
+ }
+ #bar :is(#play,#again){grid-area:1/1;justify-self:start;gap:clamp(5px,1.7vw,9px);min-height:44px;font-size:clamp(11px,3.18vw,14px);white-space:nowrap}
+ #play b{width:clamp(9px,2.6vw,12px);height:1em}
+ #bar #copyright,#bar.with-caption #copyright{
+   grid-area:1/2;position:static;justify-self:center;
+   transform:none;transition:none;letter-spacing:0;font-size:clamp(9px,2.56vw,11.5px);line-height:1.2
+ }
+ #bar #chapter{grid-area:1/3;justify-self:end;text-align:right;font-size:clamp(10.5px,3vw,13px);line-height:1.2;max-width:100%;text-wrap:balance}
+ html:lang(en) #bar #chapter{font-size:clamp(9.7px,2.65vw,12.5px);letter-spacing:-.02em}
+ .curator,#voice-note{bottom:max(12vh,calc(68px + env(safe-area-inset-bottom)))}
+}
+@media(max-width:359px){
+ #bar{left:11px;right:11px;column-gap:3px}
+ #bar #chapter{font-size:10px}
+ #bar :is(#play,#again){gap:4px;font-size:10.8px}
+ #bar #copyright,#bar.with-caption #copyright{font-size:8.9px}
+}
