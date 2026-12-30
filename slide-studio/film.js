@@ -95,8 +95,7 @@ languageInput.addEventListener('change',()=>setLanguage(languageInput.value,true
 addEventListener('languagechange',()=>{if(selectedLanguage==='auto')setLanguage('auto')})
 
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
-const intro=el('intro'),win=el('window'),bg=el('sunset'),glow=bg.getContext('2d',{alpha:false}),sky=new Image()
-sky.src='media/afterglow.webp'
+const intro=el('intro'),win=el('window'),bg=el('sunset'),glow=bg.getContext('2d',{alpha:false}),sky=studioBoot.assets.sky
 // Only these cropped, muted showcase cuts are distributable. Each one
 // has its own lightweight poster, independent timeline and mobile encoding.
 const cuts=[
@@ -197,7 +196,7 @@ playScene.onclick=()=>{
  if(s.v.ended||s.v.currentTime>=cuts[s.i][3]-.04){s.wanted=0;s.v.currentTime=0}
  runMovie(s)
 }
-let posterPreload
+let posterPreload=studioBoot.assets.computer
 function renderReel(at,now){
  if(at<1.62||at>=featureAt+3.7){
   if(cutIndex!==-1||(at>=featureAt+3.7&&players.size))releaseReel()
@@ -213,7 +212,7 @@ function renderReel(at,now){
   clearTimeout(previewTimer)
   if(reelFrame){reelFrame.v.pause();reelFrame.v.hidden=true;reelFrame.v.classList.remove('ready')}
   cutIndex=index;cutLang='';reel.dataset.clip=index
-  still.src='media/tour/'+cut[0]+'.webp'
+  still.src=index===0?posterPreload.src:'media/tour/'+cut[0]+'.webp'
   reelFrame=makePlayer(index)
   reelFrame.v.hidden=false;reelFrame.v.preload='auto'
   reelFrame.blocked=false
@@ -311,10 +310,7 @@ function jump(n){
 const works=[["Lightfall", "David Haz", "https://reactbits.dev/backgrounds/lightfall"], ["Depth Carousel", "David Haz", "https://reactbits.dev/components/depth-carousel"], ["Dark Veil", "David Haz", "https://reactbits.dev/backgrounds/dark-veil"], ["Grid Motion", "David Haz", "https://reactbits.dev/backgrounds/grid-motion"], ["Strands", "David Haz", "https://reactbits.dev/animations/strands"], ["Gradient Blinds", "David Haz", "https://reactbits.dev/backgrounds/gradient-blinds"], ["Dome Gallery", "David Haz", "https://reactbits.dev/components/dome-gallery"], ["Floating Lines", "David Haz", "https://reactbits.dev/backgrounds/floating-lines"], ["Circular Gallery", "David Haz", "https://reactbits.dev/components/circular-gallery"], ["Light Tunnel", "David Haz", "https://reactbits.dev/backgrounds/light-tunnel"], ["Infinite Menu", "David Haz", "https://reactbits.dev/components/infinite-menu"], ["Hyperspeed", "David Haz", "https://reactbits.dev/backgrounds/hyperspeed"], ["Silk", "David Haz", "https://reactbits.dev/backgrounds/silk"], ["Iridescence", "David Haz", "https://reactbits.dev/backgrounds/iridescence"], ["Card Swap", "David Haz", "https://reactbits.dev/components/card-swap"], ["Liquid Ether", "David Haz", "https://reactbits.dev/backgrounds/liquid-ether"], ["Accordion Gallery", "David Haz", "https://reactbits.dev/components/accordion-gallery"], ["Orb", "David Haz", "https://reactbits.dev/backgrounds/orb"], ["Bounce Cards", "David Haz", "https://reactbits.dev/components/bounce-cards"], ["Ghost Fibers", "David Haz", "https://reactbits.dev/backgrounds/ghost-fibers"], ["Masonry", "David Haz", "https://reactbits.dev/components/masonry"], ["Color Bends", "David Haz", "https://reactbits.dev/backgrounds/color-bends"], ["Flex Carousel", "David Haz", "https://reactbits.dev/components/flex-carousel"], ["Aurora", "David Haz", "https://reactbits.dev/backgrounds/aurora"], ["Stack", "David Haz", "https://reactbits.dev/components/stack"]]
 let picked=12, weave, lastSection="", lastAtlas=-1, lastLayout='', weaveFailed=false
 const poster=new Image()
-const fullMark=new Image()
- fullMark.fetchPriority='high'
- fullMark.onload=()=>{el('openMark').src=fullMark.src;invalidate()}
- fullMark.src='media/icon.webp'
+const fullMark=studioBoot.assets.icon
 const lazyQueue=new Set()
 function useScript(path){
  if(lazyQueue.has(path))return
@@ -1996,6 +1992,7 @@ function render(now){
 let frameHandle=0,dirty=true,pausedAt=null,surfaceDirty=false,wasIdle=true,loopNow=0
 const privateScreen=false
 function schedule(){
+ if(!studioBoot.started)return
  if(!frameHandle&&pausedAt===null&&!document.hidden)frameHandle=requestAnimationFrame(tick)
 }
 function invalidate(){
@@ -2098,8 +2095,12 @@ function openScene(){
  if(Object.hasOwn(anchors,name)){jump(anchors[name]);if(name==='unfold'&&!reduce){auto=true;demoStop=featureAt+39.85}if(name==='edit')demoStop=100.46;if((name==='edit'||name==='creative')&&!reduce)auto=true}
  else jump(0)
 }
-setLanguage(selectedLanguage)
-sizeStory()
-addEventListener('hashchange',openScene)
-openScene()
-schedule()
+studioBoot.start(()=>{
+ for(const img of document.querySelectorAll('[data-logo],#openMark'))img.src=fullMark.src
+ setLanguage(selectedLanguage)
+ sizeStory()
+ addEventListener('hashchange',openScene)
+ openScene()
+ if(first&&!reduce)started-=620
+ schedule()
+})
