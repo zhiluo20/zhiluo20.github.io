@@ -46,9 +46,9 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
  const page=document.documentElement
  page.classList.add('preparing')
  const epoch=performance.now()
- const sizes={styles:68324,code:195755,icon:506118,sky:151770,computer:68886,assistant:34864}
+ const sizes={styles:74132,code:226046,icon:506118,sky:151770,keys:79308,model:736793}
  const total=Object.values(sizes).reduce((a,b)=>a+b,0)
- const finished=new Set(),progress={},assets={}
+ const finished=new Set(),progress={},assets={geometry:undefined}
  const deep=!!location.hash&&location.hash!=='#intro'
  const byId=id=>document.getElementById(id)
  let rendered=0,target=0,frame=0,failed=false,done=false,launch=null
@@ -130,8 +130,12 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
  }
  load('icon','media/icon.webp')
  load('sky','media/afterglow.webp')
- load('computer','media/motion/mac.webp')
- load('assistant','media/motion/agent-face.webp')
+ load('keys','media/motion/legends.webp')
+ fetch('media/motion/portable.bin').then(res=>{
+   if(!res.ok)throw Error('geometry')
+   return res.arrayBuffer()
+ }).then(buf=>{assets.geometry=buf;update('model',.9)}).catch(()=>{assets.geometry=null}).finally(()=>{assets.finishGeometry?.()})
+
  return {assets,fail,update,started:false,
   start(callback){
    launch=()=>{this.started=true;callback()}
@@ -139,11 +143,11 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
   }}
 })()
 </script>
-<link rel="stylesheet" href="film.css?v=ss-studio-2252" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
+<link rel="stylesheet" href="film.css?v=site-r11" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
 <link rel="license" href="uiverse-LICENSE.txt" title="UIverse · Galahhad">
 <link rel="author" href="sources.txt" title="素材来源">
 <link rel="license" href="liquidgl-LICENSE.txt" title="liquidGL · NaughtyDuk">
-<script defer src="film.js?v=ss-studio-2252" onerror="studioBoot.fail()"></script>
+<script defer src="film.js?v=site-r11" onerror="studioBoot.fail()"></script>
 </head>
 <body>
 <div id="firstLight" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -171,20 +175,40 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
   <div id="camera">
    <div id="window"><canvas id="artwork" width="1600" height="900" aria-label="余晖 · 河畔灯光节"></canvas></div>
     <div id="reel" inert>
+      <canvas id="device3d" width="1" height="1" aria-hidden="true"></canvas><canvas id="skyFill" width="1" height="1" aria-hidden="true"></canvas>
       <div id="reelCaption"><h2 id="reelTitle"></h2><p id="reelLine"></p></div>
       <div id="screenBay">
-        <img id="reelPoster" alt="" width="1290" height="690" decoding="async">
-        <img id="dockArt" aria-hidden="true" alt="">
+
+
         <canvas id="glassPane" width="1" height="1" aria-hidden="true"></canvas>
-        <canvas id="promptPen" width="1720" height="920" aria-hidden="true"></canvas>
+        <div id="promptPen" aria-hidden="true">
+ <div id="agentClip">
+   <div id="agentLauncher"><strong></strong><div data-symbol="mic"></div><div data-symbol="clip"></div><i data-symbol="up"></i></div>
+   <div id="agentDialog">
+     <div id="agentInput"><span id="typedText"></span><i id="caret"></i><span id="completion"></span></div>
+     <div id="dialogIcons"><i data-symbol="mic"></i><i data-symbol="history"></i></div>
+     <div id="workingText"><i></i><i></i><i></i><span></span></div>
+     <div id="agentTools">
+      <i data-symbol="clip"></i><i data-symbol="wand"></i><i data-symbol="puzzle"></i>
+      <b><i data-symbol="shield"></i><span></span></b>
+      <div id="provider"><img src="media/motion/provider.webp" width="47" height="47" alt="">GPT-6.3-Astra<i data-symbol="chevron"></i></div>
+      <strong id="thinkingMode"></strong>
+     </div>
+     <div id="agentSend" data-symbol="up"></div>
+   </div>
+   <canvas id="nativeOrb" width="416" height="416"></canvas>
+ </div>
+ <div id="modelChoices"><b><img width="32" height="32" src="media/motion/provider.webp" alt="">ChatGPT (Codex)</b><span>Search models</span><div>Automatic</div><div>GPT-6.3-Astra <span>✓</span></div><div>GPT-6.2-Astra</div><div>GPT-6.2-Sol</div><div>GPT-6.1 Terra</div><div>GPT-6.1-Sol</div><div>GPT-6-Astra</div><div>GPT-6-Sol</div><div>GPT-6-Luna</div><div>Model settings</div></div>
+</div>
+
         <canvas id="walk3d" width="1" height="1" aria-hidden="true" hidden></canvas>
         <canvas id="scrub" width="1" height="1" hidden></canvas>
-        <div id="venue"><img id="venueLayer" alt="" aria-hidden="true"></div>
+        <div id="venue"></div>
         <button id="playScene" type="button" hidden><svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 1.5L14 8 3 14.5Z"/></svg><span></span></button>
       </div>
     </div>
-   <div id="projection" aria-hidden="true"></div>
-   <div id="peekMask" aria-hidden="true"><canvas id="avatar" width="208" height="208"></canvas></div>
+   <canvas id="castControls" aria-hidden="true"></canvas><div id="projection" aria-hidden="true"></div>
+   <div id="peekMask" aria-hidden="true"><canvas id="avatar" width="416" height="416"></canvas></div>
    <div id="intro">
      <canvas width="1152" height="648" id="sunset"></canvas>
      <div class="shade"></div>
