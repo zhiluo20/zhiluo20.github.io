@@ -860,7 +860,7 @@ function listenStrip(g,at,ms,record,w,h){
  g.restore()
 }
 function viewNotes(at,ms){
- const ratio=innerWidth/innerHeight,k=Math.min(2.4,Math.max(1,devicePixelRatio),Math.sqrt(2080000/(innerWidth*innerHeight)))
+ const ratio=innerWidth/innerHeight,k=Math.min(2.4,Math.max(1.45,devicePixelRatio),Math.sqrt(2080000/(innerWidth*innerHeight)))
  const w=Math.round(innerWidth*k),h=Math.round(innerHeight*k)
  const tag=(at>=16.15&&at<17.23?ms:at)+':'+english+':'+w+'/'+h
  surfaceUI.hidden=false
@@ -1421,7 +1421,13 @@ function connectHall(binary){
  if(!gl.getProgramParameter(post,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(post))
  const lens=Object.fromEntries(['scene','depth','focus','aperture'].map(k=>[k,gl.getUniformLocation(post,k)]))
  const depthPass=gl.createFramebuffer(),focusMaps=[gl.createTexture(),gl.createTexture()]
- let depthWidth=-1
+ // Resolve coverage before the depth-of-field pass. Antialiasing of
+ // the default buffer alone does not affect offscreen depth rendering.
+ const sampleCounts=fmt=>gl.getInternalformatParameter(gl.RENDERBUFFER,fmt,gl.SAMPLES)
+ const depthCounts=sampleCounts(gl.DEPTH_COMPONENT24)
+ const samples=Math.max(0,...Array.from(sampleCounts(gl.RGBA8)).filter(v=>v<=4&&depthCounts.includes(v)))
+ const multi=gl.createFramebuffer(),surfaces=[gl.createRenderbuffer(),gl.createRenderbuffer()]
+ let multisampling=false,depthWidth=-1
  function prepareFocus(sec,w,h){
    if(sec<=10.4||sec>=18.82)return false
    gl.bindFramebuffer(gl.FRAMEBUFFER,depthPass)
@@ -1436,10 +1442,27 @@ function connectHall(binary){
      }
      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){gl.bindFramebuffer(gl.FRAMEBUFFER,null);return false}
      depthWidth=w+h*65536
+     if(samples>1){
+       gl.bindFramebuffer(gl.FRAMEBUFFER,multi)
+       for(let j=0;j<2;j++){
+         gl.bindRenderbuffer(gl.RENDERBUFFER,surfaces[j])
+         gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,j?gl.DEPTH_COMPONENT24:gl.RGBA8,w,h)
+         gl.framebufferRenderbuffer(gl.FRAMEBUFFER,j?gl.DEPTH_ATTACHMENT:gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,surfaces[j])
+       }
+       multisampling=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
+       gl.bindRenderbuffer(gl.RENDERBUFFER,null)
+     }
    }
+   gl.bindFramebuffer(gl.FRAMEBUFFER,multisampling?multi:depthPass)
    return true
  }
  function composeFocus(sec,matrix){
+   if(multisampling){
+     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
+     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,multi)
+     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,depthPass)
+     gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+   }
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null)
    gl.useProgram(post);gl.disable(gl.DEPTH_TEST)
    gl.uniform1i(lens.scene,5);gl.uniform1i(lens.depth,6)
@@ -1683,13 +1706,18 @@ void main(){
      vec2 d=abs(l.xz-vec2(0.,.0671))/vec2(.07955,.04975);
      color=alloy*.84-.18*smoothstep(.973,1.,max(d.x,d.y));lit=.28;
    }else if(material==9){
-     vec2 dots=fract(uv*vec2(139.,508.))-.5;
-     color=alloy*(.68-.31*(1.-smoothstep(.17,.38,length(dots))));lit=.27;
+     vec2 grid=uv*vec2(139.,508.);
+     vec2 dots=fract(grid)-.5;
+     float sampling=1.-smoothstep(.45,1.35,max(fwidth(grid).x,fwidth(grid).y));
+     color=alloy*mix(.59,.68-.31*(1.-smoothstep(.17,.38,length(dots))),sampling);lit=.27;
    }else if(material==4){color=vec3(.105,.116,.164);lit=.34;}
    else if(material==5||material==6||material==13)color=alloy;
    else color=vec3(.024,.026,.035)+.052*rim;
    color+=lit*gain*(spill*.46+bounce*.36);
    if(stage)color*=.86;
+ }
+ if(lid>.5&&!stage&&abs(p.x)<.012&&p.y>.091&&p.y<.102){
+   color=screenAt(vec2(.5+p.x/.3469421,.5-p.y/.20408),0.);
  }
  pixel=vec4(color,1.);
 }`
@@ -4102,7 +4130,7 @@ function tick(now){
 
 addEventListener('resize',retainFrame)
 for(const img of [markSource,sky,poster])img.addEventListener("load",()=>{invalidate()})
-const anchors={switching:17.17,reviewMid:17.253,compact:3.16,expand1:3.170,expand2:3.177,expand3:3.201,expanded:3.31,shrink:6.14,menu:3.403,build2:7.12,transcript:16.91,recap:17.84,notes1:15.09,notes2:15.4,notes3:15.68,notes4:15.945,match:12.62473684,smile:3.045,blink:2.351,near:14.25184210526,aisle:13.23,lectern:13.72,behind:14.15,tunnel:14.43,exit:14.598,hint:4.25,typing:5.16,send:5.67,thinking:5.89,forming:6.15,peek:2.365,fly:2.685,dock:3.13,avatar:1.92,enter:8.78,compose:2.365,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.25,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.91,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
+const anchors={monitor:14.1322,handoff:14.54,switching:17.17,reviewMid:17.253,compact:3.16,expand1:3.170,expand2:3.177,expand3:3.201,expanded:3.31,shrink:6.14,menu:3.403,build2:7.12,transcript:16.91,recap:17.84,notes1:15.09,notes2:15.4,notes3:15.68,notes4:15.945,match:12.62473684,smile:3.045,blink:2.351,near:14.25184210526,aisle:13.23,lectern:13.72,behind:14.15,tunnel:14.43,exit:14.598,hint:4.25,typing:5.16,send:5.67,thinking:5.89,forming:6.15,peek:2.365,fly:2.685,dock:3.13,avatar:1.92,enter:8.78,compose:2.365,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.25,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.91,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
 function openScene(){
  const name=location.hash.slice(1)
  if(Object.hasOwn(anchors,name)){jump(anchors[name]);if(name==='avatar'&&!reduce){auto=true;demoStop=3.21}if(name==='unfold'&&!reduce){auto=true;demoStop=featureAt+39.85}if(name==='edit')demoStop=100.46;if((name==='edit'||name==='creative')&&!reduce)auto=true}
