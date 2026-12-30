@@ -128,6 +128,7 @@ function artwork(name){
    try{await img.decode()}catch{if(!img.complete||!img.naturalWidth)return}
    if(img.src!==src||!img.complete)return
    texturesReady.add(img)
+   if(name==='albedo'||name==='surface')scheduleVenue()
 
    currentUI=''
    invalidate()
@@ -139,9 +140,9 @@ function artwork(name){
  return uiArt[name]
 }
 function warmScene(at){
- if(at>3.94&&at<14.6)loadVenue()
+ if(at>(navigator.connection?.saveData?3.33:.54)&&at<14.6)loadVenue()
  // Prepare each large shader once, ahead of its first visible frame.
- if(at>4.05&&at<5.66&&!resultGL&&!resultUnavailable&&!warmScene.queued){
+ if(at>2.16&&at<5.90&&!resultGL&&!resultUnavailable&&!warmScene.queued){
    warmScene.queued=true
    const prepare=()=>{
     warmScene.queued=false
@@ -1535,16 +1536,12 @@ return vec4(saturate(c),1.);
 }
 void main(){color=shade();}
 `
-function connectHall(binary){
+function* connectHall(binary){
  const gl=sceneView.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
  if(!gl)throw Error('WebGL2 unavailable')
- const prog=gl.createProgram()
- for(const [kind,text] of [[gl.VERTEX_SHADER,stageVS],[gl.FRAGMENT_SHADER,stageFS]]){
-  const obj=gl.createShader(kind);gl.shaderSource(obj,text);gl.compileShader(obj)
-  if(!gl.getShaderParameter(obj,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(obj))
-  gl.attachShader(prog,obj)
- }
- gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
+ yield
+ const prog=yield* linkWhenReady(gl,stageVS,stageFS)
+ yield
  gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
  const u=Object.fromEntries(['wall','laptop','tm','cameraView','dims','bounceMap','channels','albedo','tint'].map(k=>[k,gl.getUniformLocation(prog,k)]))
  const sets=[]
@@ -1574,8 +1571,11 @@ function connectHall(binary){
   const objects=new Float32Array(binary,at,np*24);at+=np*96
   details.push({v,indices})
   part(v,indices,objects,k)
+  if(k%3===2)yield
  }
- let drawBook=laptopBytes?makeComputer(gl):null
+ const computerProgram=yield* linkWhenReady(gl,mbVertex,mbFragment)
+ let drawBook=laptopBytes?makeComputer(gl,computerProgram):null
+ yield
  gl.useProgram(prog)
  const path=new Float32Array(binary,at),view=new Float32Array(16)
  let texStamp='';const tex=[gl.createTexture(),gl.createTexture(),gl.createTexture()]
@@ -1602,7 +1602,8 @@ function connectHall(binary){
    gl.generateMipmap(target)
    gl.uniform1i(slot===3?u.albedo:u.channels,slot)
  }
- textureSet('albedo',3);textureSet('surface',4)
+ textureSet('albedo',3);gl.flush();yield
+ textureSet('surface',4);gl.flush();yield
  function lightFromScreen(){
     illumination.drawImage(textureCanvas.canvas,0,0,128,72)
     const bytes=illumination.getImageData(0,0,128,72).data
@@ -1632,10 +1633,9 @@ function connectHall(binary){
 
  // The focal plane follows the display. Reject any foreground sample while
  // integrating the defocus kernel so the keyboard never smears onto the lid.
- const post=gl.createProgram()
- for(const [stage,code] of [[gl.VERTEX_SHADER,`#version 300 es
+ const post=yield* linkWhenReady(gl,`#version 300 es
  out vec2 uv;
- void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(uv*2.-1.,0.,1.);}`],[gl.FRAGMENT_SHADER,`#version 300 es
+ void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(uv*2.-1.,0.,1.);}`,`#version 300 es
  precision highp float;
  in vec2 uv;
  uniform sampler2D scene;
@@ -1680,13 +1680,8 @@ function connectHall(binary){
      c=c/weight*(1.-.18*blur);
    }
    pixel=vec4(c,1.);
- }`]]){
-   const obj=gl.createShader(stage);gl.shaderSource(obj,code);gl.compileShader(obj)
-   if(!gl.getShaderParameter(obj,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(obj))
-   gl.attachShader(post,obj)
- }
- gl.linkProgram(post)
- if(!gl.getProgramParameter(post,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(post))
+ }`)
+ yield
  const lens=Object.fromEntries(['scene','depth','focus','aperture','shutter','windowLens'].map(k=>[k,gl.getUniformLocation(post,k)]))
  const depthPass=gl.createFramebuffer(),focusMaps=[gl.createTexture(),gl.createTexture()]
  // Resolve coverage before the depth-of-field pass. Antialiasing of
@@ -1746,7 +1741,7 @@ function connectHall(binary){
  const screenContent=makeSurface(1632,960)
  let monitorLanguage=null
  let previousShot=-1,prevWidth=0,prevHeight=0,frontState=-1,previousPass=''
- return (sec,box,ms,front=-1)=>{
+ const draw=(sec,box,ms,front=-1)=>{
 
   const a=innerWidth/innerHeight
   const density=Math.min(Math.max(devicePixelRatio,1.25),2.35,Math.sqrt((economical?930000:2080000)/(innerWidth*innerHeight)))
@@ -1758,7 +1753,7 @@ function connectHall(binary){
   const pass=front<0?'ride':passage.scale.toFixed(6)+'/'+passage.amount.toFixed(5)
   if((drawBook||!laptopBytes)&&!fresh&&previousShot===sec&&frontState===front&&pass===previousPass)return true
   previousPass=pass
-  if(!texStamp||sec<12.8)paintLED(ms,front>=0)
+  if(!texStamp||frontState!==front||(front<0&&sec<12.8))paintLED(ms,front>=0)
   if(!texStamp||frontState!==front){lightFromScreen();texStamp='ready'}
   frontState=front
   if(monitorLanguage!==letter){
@@ -1793,7 +1788,7 @@ function connectHall(binary){
     if(sec>18.7&&set.kind!==10)continue
     gl.bindVertexArray(set.vao);gl.drawElementsInstanced(gl.TRIANGLES,set.count,gl.UNSIGNED_SHORT,0,set.num)
   }
-  if(!drawBook&&laptopBytes)drawBook=makeComputer(gl)
+  if(!drawBook&&laptopBytes)drawBook=makeComputer(gl,computerProgram)
   if(drawBook){drawBook(view,null,sec);gl.useProgram(prog)}
   for(const set of sets)if(set.kind===8){
     gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
@@ -1803,21 +1798,119 @@ function connectHall(binary){
   if(focused)composeFocus(sec,view,streak,overscan)
   return true
  }
+ // Allocate both render targets before starting the move. Populate each
+ // thumbnail once in idle time, with the same procedural slide renderer.
+ yield
+ const d=Math.min(Math.max(devicePixelRatio,1.25),2.35,Math.sqrt((economical?930000:2080000)/(innerWidth*innerHeight)))
+ const w=Math.round(innerWidth*d),h=Math.round(innerHeight*d)
+ sceneView.width=w;sceneView.height=h;gl.viewport(0,0,w,h)
+ yield
+ prepareFocus(12,w,h,true);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.flush()
+ yield
+ for(const j of [0,1,2,3]){
+   if(!previewCache[j+(english?4:0)]){
+     stageCard(j)
+     invalidate()
+     yield
+   }
+ }
+ textureCanvas.drawImage(stageCard(0),0,0,1618,910)
+ upload(0,textureCanvas.canvas);lightFromScreen();texStamp='ready';frontState=0
+ yield
+ const preparedLang=english
+ displayScene(screenContent,1632,960,14.6,performance.now())
+ upload(1,screenContent.canvas);monitorLanguage=preparedLang+'|1.0000|1.0000'
+ gl.flush()
+ yield
+ // Scissor the one-time pipeline validation to 4 pixels. No off-screen
+ // animation loop is attached. Reserve the first full draw for the user.
+ if(sceneView.hidden&&t<launchTime){
+   gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,2,2)
+   try{
+     draw(0,shotBounds,performance.now(),0)
+     if(prepareFocus(12,w,h,true))composeFocus(12,view,false,1)
+   }finally{
+     gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+     gl.useProgram(prog);previousShot=-1;previousPass='';gl.flush()
+   }
+   yield
+ }
+ return draw
+}
+// Work on the next scene in bounded jobs. Never compile on the animation
+// callback that first makes the auditorium visible.
+let buildVenue=null,prepTask=false,prepSerial=0
+function idleSlice(fn){
+ requestAnimationFrame(()=>{
+   if(document.hidden){fn(false);return}
+   if(window.requestIdleCallback)window.requestIdleCallback(()=>fn(true),{timeout:140})
+   else setTimeout(()=>fn(true),1)
+ })
+}
+function scheduleVenue(){
+ if(prepTask||venueDraw||failedVenue||!venueData||document.hidden||t>=14.6)return
+ if(!imageReady(artwork('albedo'))||!imageReady(artwork('surface')))return
+ prepTask=true
+ const serial=prepSerial
+ idleSlice(ready=>{
+   if(serial!==prepSerial)return
+   prepTask=false
+   if(!ready||document.hidden||t>=14.6)return
+   try{
+     buildVenue??=connectHall(venueData)
+     const work=buildVenue.next()
+     if(work.done){
+       venueDraw=work.value;buildVenue=null
+       invalidate()
+     }else scheduleVenue()
+   }catch(e){
+     buildVenue=null;failedVenue=true;console.warn(e.message);invalidate()
+   }
+ })
 }
 function loadVenue(){
- if(loadingVenue||failedVenue||venueData)return
- artwork('albedo');artwork('surface')
+ if(document.hidden||failedVenue)return
+ if(venueData){scheduleVenue();return}
+ if(loadingVenue)return
  loadingVenue=true
- fetch(mediaBase+'theatre.bin').then(r=>{if(!r.ok)throw Error('Theatre asset');return r.arrayBuffer()}).then(bytes=>{venueData=bytes;invalidate()}).catch(()=>{failedVenue=true;invalidate()})
+ artwork('albedo');artwork('surface')
+ streamGeometry('theatre.bin',840160).then(data=>{
+    venueData=data;scheduleVenue();invalidate()
+ }).catch(()=>{failedVenue=true;invalidate()})
 }
-sceneView.addEventListener('webglcontextlost',e=>{e.preventDefault();venueDraw=null;failedVenue=true;invalidate()})
-sceneView.addEventListener('webglcontextrestored',()=>{venueDraw=null;failedVenue=false;invalidate()})
+sceneView.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();venueDraw=buildVenue=null;prepTask=false;prepSerial++
+ failedVenue=true;invalidate()
+})
+sceneView.addEventListener('webglcontextrestored',()=>{
+ failedVenue=false;loadVenue();invalidate()
+})
 function renderSpace(sec,ms,front=-1){
- if(venueData&&!venueDraw&&!failedVenue&&imageReady(artwork('surface'))&&imageReady(artwork('albedo'))){
-  try{venueDraw=connectHall(venueData)}catch(error){failedVenue=true;console.warn(error.message)}
- }
+ if(!venueDraw)scheduleVenue()
  return venueDraw&&!failedVenue&&venueDraw(sec,shotBounds,ms,front)
 }
+function* linkWhenReady(gl,v,f){
+ const ext=gl.getExtension('KHR_parallel_shader_compile')
+ const pg=gl.createProgram()
+ for(const [kind,text] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
+   const shader=gl.createShader(kind)
+   gl.shaderSource(shader,text)
+   gl.compileShader(shader)
+   gl.attachShader(pg,shader)
+   gl.deleteShader(shader)
+ }
+ gl.linkProgram(pg);gl.flush()
+ yield
+ if(ext){
+   while(!gl.getProgramParameter(pg,ext.COMPLETION_STATUS_KHR)){
+     if(gl.isContextLost())throw Error('Context lost')
+     yield
+   }
+ }
+ if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pg))
+ return pg
+}
+
 function tour(at,ms){
  const sec=19*clamp((at-11.9)/2.7)
  const rendered=renderSpace(sec,ms)
@@ -1863,7 +1956,7 @@ async function streamGeometry(file,expected){
    const controller=new AbortController()
    const timer=setTimeout(()=>controller.abort(),attempt===0?5200:9800)
    try{
-    const res=await fetch(mediaBase+file,{headers:{Range:'bytes='+cursor+'-'+last},cache:attempt?'reload':'default',signal:controller.signal,priority:'low'})
+    const res=await fetch(mediaBase+file,{headers:attempt===2?{}:{Range:'bytes='+cursor+'-'+last},cache:attempt?'reload':'default',signal:controller.signal,priority:'low'})
     if(!res.ok)throw Error('Geometry unavailable')
     const bytes=await res.arrayBuffer()
     if(res.status===200&&bytes.byteLength===expected)return bytes
@@ -1889,6 +1982,7 @@ async function requestNotebook(){
    const bytes=await streamGeometry('portable.bin',736793)
    await Promise.race([labels,new Promise(resolve=>setTimeout(resolve,650))])
    await readPortable(bytes)
+   prepareDesk()
    invalidate()
  }catch{modelPending=false;deviceUnavailable=true}
 }
@@ -2083,8 +2177,7 @@ void main(){
  }
  pixel=vec4(color,1.);
 }`
-function makeComputer(gl){
- const shader=linkGPU(gl,mbVertex,mbFragment)
+function makeComputer(gl,shader=linkGPU(gl,mbVertex,mbFragment)){
  const raw=laptopBytes
  const [vertices,indices]=new Uint32Array(raw,0,2)
  const geom=gl.createVertexArray();gl.bindVertexArray(geom)
@@ -2126,11 +2219,29 @@ function makeComputer(gl){
   gl.bindVertexArray(null)
  }
 }
-function initDesk(){
+let deskBuild,deskPending=false
+function prepareDesk(){
+ if(!laptopBytes||deviceDraw||deviceUnavailable||deskPending||document.hidden||t>=launchTime)return
+ deskPending=true
+ idleSlice(ready=>{
+   deskPending=false
+   if(!ready||deviceUnavailable||document.hidden||t>=launchTime)return
+   try{
+     deskBuild??=initDesk()
+     const result=deskBuild.next()
+     if(result.done){deviceDraw=result.value;deskBuild=null;invalidate()}
+     else prepareDesk()
+   }catch(e){deviceUnavailable=true;deskBuild=null;console.warn(e.message)}
+ })
+}
+function* initDesk(){
  const gl=machine.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'low-power',depth:true})
  if(!gl)throw Error('WebGL 2 required for the computer')
- const laptop=makeComputer(gl)
- const table=linkGPU(gl,`#version 300 es
+ yield
+ const modelProgram=yield* linkWhenReady(gl,mbVertex,mbFragment)
+ const laptop=makeComputer(gl,modelProgram)
+ yield
+ const table=yield* linkWhenReady(gl,`#version 300 es
  out vec2 pos;
  void main(){pos=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;gl_Position=vec4(pos,.99,1.);}`,`#version 300 es
  precision highp float;
@@ -2201,15 +2312,13 @@ function initDesk(){
    gl.enable(gl.DEPTH_TEST);laptop(null,frame,at)
  }
 }
-machine.addEventListener('webglcontextlost',e=>{e.preventDefault();deviceDraw=null;deviceUnavailable=true;invalidate()})
-machine.addEventListener('webglcontextrestored',()=>{deviceDraw=null;deviceUnavailable=false;invalidate()})
+machine.addEventListener('webglcontextlost',e=>{e.preventDefault();deskBuild=deviceDraw=null;deviceUnavailable=true;invalidate()})
+machine.addEventListener('webglcontextrestored',()=>{deviceDraw=null;deviceUnavailable=false;prepareDesk();invalidate()})
 function mountMachine(at,box,ms){
  const desk=at<launchTime+.43
  const zoom=ramp(at,3.51,3.90)*(1-ramp(at,5.90,6.012))
  const showCase=desk&&zoom<1
- if(showCase&&laptopBytes&&!deviceDraw&&!deviceUnavailable){
-  try{deviceDraw=initDesk()}catch(error){deviceUnavailable=true;console.warn(error.message)}
- }
+ if(showCase&&!deviceDraw)prepareDesk()
  const real=!!deviceDraw&&!deviceUnavailable&&showCase
  const dim=1-ramp(at,launchTime+.065,launchTime+.302)
  const exitAmount=at<launchTime?0:ramp(at,launchTime+.015,launchTime+.30)
