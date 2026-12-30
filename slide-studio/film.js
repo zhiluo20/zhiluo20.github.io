@@ -114,11 +114,24 @@ const uiArt={},glassPane=el('glassPane'),inkPane=el('promptPen'),ink=inkPane.get
 const surfaceUI=el('scrub'),drawUI=surfaceUI.getContext('2d',{alpha:false})
 const shortSide=economical?1032:1720
 let currentUI='',liveGlass
+// Dimensions may be known before an image can be drawn or uploaded to GL.
+const texturesReady=new WeakSet()
+function imageReady(image){
+ return !!image&&image.complete&&image.naturalWidth>0&&texturesReady.has(image)
+}
 function artwork(name){
  if(!uiArt[name]){
   const img=new Image()
   img.decoding='async'
-  img.onload=()=>{currentUI='';invalidate()}
+  img.onload=async()=>{
+   const src=img.src
+   try{await img.decode()}catch{if(!img.complete||!img.naturalWidth)return}
+   if(img.src!==src||!img.complete)return
+   texturesReady.add(img)
+   if(name.startsWith('gaze-'))assistStamp=-1
+   currentUI=''
+   invalidate()
+  }
   img.onerror=()=>{if(!img.dataset.retry){img.dataset.retry='1';img.src=mediaBase+name+'.webp?retry=1'}}
   img.src=mediaBase+name+'.webp'
   uiArt[name]=img
@@ -156,7 +169,7 @@ function sizeUI(w,h){
 function placeImage(name,alpha=1,x=0,y=0,w=1720,h=920){
  if(alpha<=0)return
  const art=artwork(name)
- if(art.naturalWidth){
+ if(imageReady(art)){
    drawUI.globalAlpha=alpha
    drawUI.drawImage(art,x,y,w,h);drawUI.globalAlpha=1
  }
@@ -260,11 +273,11 @@ function typeStrip(img,at,rect,thinking,fold,ms){
    const smile=1-ramp(at,3.68,3.92),arrival=uiArt['gaze-5']
    const frame=at<3.77?0:at<4.79?1:2
    const ty=frame===2?199:325
-   if(smile&&arrival?.naturalWidth){
+   if(smile&&imageReady(arrival)){
      ink.globalAlpha=smile*(1-thinking)
      ink.drawImage(arrival,5*208,3*208,208,208,centerX-ballSize*.5,centerY-ballSize*.5,ballSize,ballSize)
    }
-   blit(frame,15,ty,130,130,centerX-ballSize/2,centerY-ballSize/2,ballSize/130,(1-thinking)*(arrival?.naturalWidth?1-smile:1))
+   blit(frame,15,ty,130,130,centerX-ballSize/2,centerY-ballSize/2,ballSize/130,(1-thinking)*(imageReady(arrival)?1-smile:1))
  }
  if(thinking>0){
   blit(3,554,9,247,247,centerX-ballSize/2,centerY-ballSize/2,ballSize/247,thinking)
@@ -298,7 +311,8 @@ function setPanel(ms,at){
   drawUI.fillStyle='rgba(101,78,138,.44)';drawUI.strokeStyle='#ffdfff91';drawUI.lineWidth=2
   drawUI.beginPath();drawUI.roundRect(rect.x-width*.5,rect.y-rect.h*.5,width,rect.h,width*.044);drawUI.fill();drawUI.stroke()
  }
- if(img.naturalWidth)typeStrip(img,at,rect,thinking,fold,ms)
+ if(imageReady(img))typeStrip(img,at,rect,thinking,fold,ms)
+ else ink.clearRect(0,0,1720,920)
  show(inkPane,strength)
 }
 function modelAndAgent(at,ms){
@@ -340,7 +354,7 @@ function bezel(ctx,x,y,w,h,r,paint){
 function slice(ctx,key,sx,sy,w,h,x=sx,y=sy,alpha=1,dw=w,dh=h){
  if(alpha<=0||dw<=0||dh<=0)return
  const img=typeof key==='string'?artwork(key):key
- if(!(img.naturalWidth||img.width&&img.getContext))return
+ if(!(img===studioBoot.assets.computer||img.getContext||imageReady(img)))return
  const a=ctx.globalAlpha
  ctx.globalAlpha=a*clamp(alpha)
  ctx.drawImage(img,sx,sy,w,h,x,y,dw,dh)
@@ -401,7 +415,7 @@ const frameCuts=[[390,710,402,226],[399,106,357,201],[840,710,402,226],[399,106,
 function slideImage(g,page,x,y,w,h){
  const [u,v,a,b]=frameCuts[page]
  const source=page===3?'lectern':'talk1'
- if(artwork(source).naturalWidth)slice(g,source,u,v,a,b,x,y,1,w,h)
+ if(imageReady(artwork(source)))slice(g,source,u,v,a,b,x,y,1,w,h)
  else slice(g,'last',395,124+92*page,120,67,x,y,1,w,h)
 }
 function drawBuild(at,ms,box){
@@ -602,7 +616,7 @@ function viewNotes(at,ms){
  const step=at>=16.15&&at<17.23?ms:at
  const tag=step+':'+english
  if(currentUI===tag)return
- if(!artwork('lectern').naturalWidth||!artwork('talk1').naturalWidth)return
+ if(!imageReady(artwork('lectern'))||!imageReady(artwork('talk1'))){surfaceUI.hidden=true;return}
  speakerPanel(drawUI,at,ms)
  currentUI=tag
 }
@@ -1200,7 +1214,7 @@ function connectHall(binary){
  let previousShot=-1,prevWidth=0
  return (sec,box,ms)=>{
   const backdrop=artwork('last'),notes=artwork('lectern')
-  if(!notes.naturalWidth||!backdrop.naturalWidth||!artwork('talk1').naturalWidth)return false
+  if(!imageReady(notes)||!imageReady(backdrop)||!imageReady(artwork('talk1')))return false
   if(!texStamp||sec<12.8)paintLED(ms)
   if(!texStamp){
    lightFromScreen()
@@ -1246,7 +1260,7 @@ sceneView.addEventListener('webglcontextlost',e=>{e.preventDefault();venueDraw=n
 sceneView.addEventListener('webglcontextrestored',()=>{venueDraw=null;failedVenue=false;invalidate()})
 function tour(at,ms){
  const sec=19*clamp((at-11.9)/2.7)
- if(venueData&&!venueDraw&&!failedVenue&&artwork('surface').naturalWidth&&artwork('albedo').naturalWidth){
+ if(venueData&&!venueDraw&&!failedVenue&&imageReady(artwork('surface'))&&imageReady(artwork('albedo'))){
   try{venueDraw=connectHall(venueData)}catch(error){failedVenue=true;console.warn(error.message)}
  }
  const rendered=venueDraw&&!failedVenue&&venueDraw(sec,shotBounds,ms)
@@ -1354,10 +1368,10 @@ function flyAssistant(pos,box,now){
  // and breathing envelope. Keep it in one transparent layer at its own scale.
  const frame=Math.min(143,Math.round(u*24))
  const page=artwork('gaze-'+Math.floor(frame/24))
- const stamp=page.naturalWidth?frame:-2
+ const posed=imageReady(page),stamp=posed?frame:-2
  if(assistStamp!==stamp){
    avatarInk.clearRect(0,0,208,208)
-   if(page.naturalWidth)avatarInk.drawImage(page,(frame%6)*208,Math.floor((frame%24)/6)*208,208,208,0,0,208,208)
+   if(posed)avatarInk.drawImage(page,(frame%6)*208,Math.floor((frame%24)/6)*208,208,208,0,0,208,208)
    else avatarInk.drawImage(face,0,0)
    assistStamp=stamp
  }
@@ -1531,6 +1545,10 @@ function jump(n){
 const works=[["Lightfall", "David Haz", "https://reactbits.dev/backgrounds/lightfall"], ["Depth Carousel", "David Haz", "https://reactbits.dev/components/depth-carousel"], ["Dark Veil", "David Haz", "https://reactbits.dev/backgrounds/dark-veil"], ["Grid Motion", "David Haz", "https://reactbits.dev/backgrounds/grid-motion"], ["Strands", "David Haz", "https://reactbits.dev/animations/strands"], ["Gradient Blinds", "David Haz", "https://reactbits.dev/backgrounds/gradient-blinds"], ["Dome Gallery", "David Haz", "https://reactbits.dev/components/dome-gallery"], ["Floating Lines", "David Haz", "https://reactbits.dev/backgrounds/floating-lines"], ["Circular Gallery", "David Haz", "https://reactbits.dev/components/circular-gallery"], ["Light Tunnel", "David Haz", "https://reactbits.dev/backgrounds/light-tunnel"], ["Infinite Menu", "David Haz", "https://reactbits.dev/components/infinite-menu"], ["Hyperspeed", "David Haz", "https://reactbits.dev/backgrounds/hyperspeed"], ["Silk", "David Haz", "https://reactbits.dev/backgrounds/silk"], ["Iridescence", "David Haz", "https://reactbits.dev/backgrounds/iridescence"], ["Card Swap", "David Haz", "https://reactbits.dev/components/card-swap"], ["Liquid Ether", "David Haz", "https://reactbits.dev/backgrounds/liquid-ether"], ["Accordion Gallery", "David Haz", "https://reactbits.dev/components/accordion-gallery"], ["Orb", "David Haz", "https://reactbits.dev/backgrounds/orb"], ["Bounce Cards", "David Haz", "https://reactbits.dev/components/bounce-cards"], ["Ghost Fibers", "David Haz", "https://reactbits.dev/backgrounds/ghost-fibers"], ["Masonry", "David Haz", "https://reactbits.dev/components/masonry"], ["Color Bends", "David Haz", "https://reactbits.dev/backgrounds/color-bends"], ["Flex Carousel", "David Haz", "https://reactbits.dev/components/flex-carousel"], ["Aurora", "David Haz", "https://reactbits.dev/backgrounds/aurora"], ["Stack", "David Haz", "https://reactbits.dev/components/stack"]]
 let picked=12, weave, lastSection="", lastAtlas=-1, lastLayout='', weaveFailed=false
 const poster=new Image()
+poster.addEventListener('load',async()=>{
+ try{await poster.decode()}catch{if(!poster.complete||!poster.naturalWidth)return}
+ texturesReady.add(poster);lastSection='';invalidate()
+})
 // A single decode feeds every visible preview, including the source and
 // credit pages. The grid and chart morph sample the same static atlas.
 // Present the 25 previews with one upload and one draw. Hit targets stay in
@@ -1680,7 +1698,7 @@ let feeding=false
 function feedAtlas(live){feeding=!!live&&!document.hidden&&!reduce}
 function galleryClock(){return reduce?0:performance.now()*.001}
 function paintAtlas(showWall,showSources,showCredit,mask){
- if(!poster.naturalWidth)return
+ if(!imageReady(poster))return
  if(showWall&&!showCredit&&!showSources&&t<featureAt+meltStart)return
  const frame=galleryClock()
  const unify=showWall>0&&t>=featureAt+meltEnd
@@ -3129,7 +3147,7 @@ float sq(float x){return exp(-x*x);}
    if(turn>0){
      gl.activeTexture(gl.TEXTURE1)
      const src=poster
-     if(src.width&&!artTextures.has(src)){
+     if(imageReady(src)&&!artTextures.has(src)){
        try{
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src)
         artTextures.clear()
@@ -3162,7 +3180,7 @@ float sq(float x){return exp(-x*x);}
  }
  let prepared=false
  function prime(){
-   if(!composites||prepared||!poster.naturalWidth)return
+   if(!composites||prepared||!imageReady(poster))return
    prepared=true
    const load=()=>{
     if(document.hidden||t<featureAt+18||t>featureAt+meltEnd){prepared=false;return}

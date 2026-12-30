@@ -46,7 +46,7 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
  const page=document.documentElement
  page.classList.add('preparing')
  const epoch=performance.now()
- const sizes={styles:68324,code:195058,icon:506118,sky:151770,computer:68886,assistant:34864}
+ const sizes={styles:68324,code:195755,icon:506118,sky:151770,computer:68886,assistant:34864}
  const total=Object.values(sizes).reduce((a,b)=>a+b,0)
  const finished=new Set(),progress={},assets={}
  const deep=!!location.hash&&location.hash!=='#intro'
@@ -139,11 +139,11 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
   }}
 })()
 </script>
-<link rel="stylesheet" href="film.css?v=ss-studio-2250" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
+<link rel="stylesheet" href="film.css?v=ss-studio-2252" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
 <link rel="license" href="uiverse-LICENSE.txt" title="UIverse · Galahhad">
 <link rel="author" href="sources.txt" title="素材来源">
 <link rel="license" href="liquidgl-LICENSE.txt" title="liquidGL · NaughtyDuk">
-<script defer src="film.js?v=ss-studio-2250" onerror="studioBoot.fail()"></script>
+<script defer src="film.js?v=ss-studio-2252" onerror="studioBoot.fail()"></script>
 </head>
 <body>
 <div id="firstLight" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
