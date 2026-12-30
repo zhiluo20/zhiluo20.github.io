@@ -9,8 +9,8 @@ skyWall.id='driftWall';plane.id='driftPlane';skyWall.hidden=true
 skyWall.setAttribute('aria-hidden','true')
 skyWall.append(plane);area.prepend(skyWall)
 const ids=[1015,1025,1039,1043,1044,1050,1062,1069,1074,1080,1084,106,110,133,164]
-const columns=[],pointer={x:0,y:0,dx:0,dy:0}
-let hovered=null,lastDriftTime=-1
+const columns=[]
+skyWall.inert=true
 function mountDrift(){
  if(columns.length)return
  for(let c=0;c<5;c++){
@@ -29,55 +29,65 @@ function mountDrift(){
      tiles.push(photo);node.append(photo)
    }
    const factor=1+.45*(((c*.6180339887+.35)%1)*2-1)
-   columns.push({node,tiles,speed:42*factor*(c%2?-1:1),offset:450*((c*.37)%1),hold:0})
+   columns.push({node,tiles,speed:42*factor*(c%2?-1:1),offset:450*((c*.37)%1)})
    plane.append(node)
  }
 }
 // Fetch while the preceding story title is on screen. No animation runs while hidden.
 mountDrift()
-function releasePhoto(){hovered=null;pointer.dx=pointer.dy=0}
-skyWall.addEventListener('pointermove',e=>{
- if(e.pointerType==='touch'||reduce)return
- const b=skyWall.getBoundingClientRect()
- pointer.dx=((e.clientX-b.x)/b.width-.5)*9.6;pointer.dy=(.5-(e.clientY-b.y)/b.height)*9.6
- hovered=e.target.tagName==='IMG'?e.target:null
-},{passive:true})
-skyWall.addEventListener('pointerleave',releasePhoto)
+
 function drift(age,opacity){
  mountDrift()
  skyWall.hidden=false
  skyWall.style.opacity=opacity
- const dt=lastDriftTime<0?0:clamp(age-lastDriftTime)
- lastDriftTime=age
- const smooth=1-Math.exp(-dt/.12)
- pointer.x+=(pointer.dx-pointer.x)*smooth;pointer.y+=(pointer.dy-pointer.y)*smooth
+
  const w=area.clientWidth
  const scale=w/1090*(innerWidth/innerHeight<.8?1.32:1.12)
  const beat=age/2.04
  const active=[2,1,3,2,0,4][Math.floor(beat)%6]
  const highlight=reduce?0:Math.pow(Math.sin(Math.PI*(beat%1)),2)
- plane.style.transform='translate(-50%,-50%) scale('+scale+') rotateX('+(16+pointer.y)+'deg) rotateY('+(-14+pointer.x)+'deg) translateZ(-120px)'
+ plane.style.transform='translate(-50%,-50%) scale('+scale+') rotateX(16deg) rotateY(-14deg) translateZ(-120px)'
  for(let c=0;c<5;c++){
    const col=columns[c]
-   if(hovered?.parentNode===col.node)col.hold+=dt
-   const moving=reduce?0:Math.max(0,age-col.hold)
+   const moving=reduce?0:age
    const travel=moving-.28*(1-Math.exp(-moving/.28))
    const offset=((col.offset+col.speed*travel+225)%450+450)%450-225
    col.node.style.transform='translate3d(0,'+(-offset)+'px,0)'
    for(let i=0;i<col.tiles.length;i++){
      const tile=col.tiles[i]
      const y=(i-4)*150-offset
-     const rise=hovered?Number(hovered===tile):c===active?highlight*Math.exp(-.00012*y*y):0
-     const alpha=hovered ? .65+.35*rise : .84+.16*rise
+     const rise=c===active?highlight*Math.exp(-.00012*y*y):0
+     const alpha=.84+.16*rise
      tile.style.opacity=alpha
      tile.style.transform='translateZ('+(64*rise)+'px)'
    }
  }
 }
 
-const art=new Image()
-art.src='media/credit-lavender.jpg'
-art.onload=invalidate
+// One continuous transform for the entire live five-column wall. The pose
+// is a center, width and opacity in the 960x504 scene, all in the same space.
+const stamps=document.createElement('canvas'),tagInk=stamps.getContext('2d')
+stamps.id='storyStamps';stamps.setAttribute('aria-hidden','true');area.append(stamps)
+let wallPose=null,wallFrom=null,wallEpoch=0
+function beginWall(track,prior,stamp){
+ if(prior<0||!wallPose){
+   wallEpoch=stamp
+   wallPose=track===0?[480,252,960,0]:track===1?[480,252,960,0]:track===2?[480,249,443,0]:[455,258,258,0]
+ }
+ wallFrom=wallPose.slice()
+}
+function moveWall(track,age,now,small,ratio){
+ const target=[[480,252,960,1],[480,249,small?453:432,1],[695,247,479,1],[455,258,258,0]][track]
+ const d=track===3?.6:track===0?.9:1.03
+ const t=reduce?1:clamp(age/d),q=t*t*t*(10+t*(6*t-15))
+ wallPose=target.map((n,j)=>mix(wallFrom[j],n,j===3&&track===3?ramp(t,.56,1):q))
+ const [x,y,size,alpha]=wallPose
+ if(alpha<=.001){skyWall.hidden=true;return}
+ const time=reduce?0:Math.max(0,(now-wallEpoch)/1000)
+ drift(time,alpha)
+ skyWall.style.transform='translate3d('+(x-480)*ratio+'px,'+(y-252)*ratio+'px,0) scale('+(size/960)+')'
+}
+
 const player=el('sourceMovie'),clip=el('sourceClip')
 let began=false,blocked=false,ended=false,pausedAtHide=false,requestNo=0
 // The public movie is a muted derivative. Keep it out of the critical path.
@@ -125,15 +135,15 @@ function setClip(age,small,alpha){
  if(pos<0||alpha<.002){player.hidden=true;return}
  player.hidden=false
  const zoom=reduce?1:ramp(pos,.08,1.36)
- const W=mix(795,small?816:714,zoom)
- const H=mix(795*1350/2520,small?693:484,zoom)
- const visible=mix(1350,small?643:654,zoom)
+ const W=mix(903,small?903:816,zoom)
+ const H=mix(903*1350/2520,small?753:536,zoom)
+ const visible=mix(1350,small?699:728,zoom)
  const k=H/visible
  const x=mix(1260,1440,zoom),y=mix(675,885,zoom)
  player.style.opacity=alpha
  player.style.width=(W/960*100)+'%'
  player.style.height=(H/504*100)+'%'
- player.style.borderRadius=Math.min(21,area.clientWidth*.03)+'px'
+
  clip.style.width=(2520*k/W*100)+'%'
  clip.style.height=(1350*k/H*100)+'%'
  clip.style.transform='translate3d('+((W/2/k-x)/2520*100)+'%,'+((H/2/k-y)/1350*100)+'%,0)'
@@ -154,16 +164,7 @@ function beam(a,b,strength,age,tone){
  }
  g.restore()
 }
-function printWork(x,y,width,tilt=0){
- const height=width*538/816
- g.save();g.translate(x,y);g.rotate(tilt)
- g.shadowColor='#390e3985';g.shadowBlur=canvas.width*.035;g.shadowOffsetY=canvas.width*.014
- rectPaint(g,-width/2,-height/2,width,height,width*.057,'#22101f')
- g.shadowBlur=g.shadowOffsetY=0;g.clip()
- if(art.complete&&art.naturalWidth)g.drawImage(art,-width/2,-height/2,width,height)
- rectPaint(g,-width/2,-height/2,width,height,width*.057,null,'#fff7eeac',Math.max(2,width*.006))
- g.restore()
-}
+
 function recipient(x,y,r,arrival,age){
  if(arrival<=0)return
  g.save()
@@ -182,7 +183,7 @@ function recipient(x,y,r,arrival,age){
  g.restore()
 }
 function share(age,time,small){
- const open=ramp(age,.16,1.23),width=mix(small?568:512,small?383:365,open)
+
  const cx=480,cy=249+(reduce?0:Math.sin(age*1.3)*4)
  const members=[]
  for(const dir of [-1,1]){
@@ -199,7 +200,7 @@ function share(age,time,small){
   members.push([...centre,50,first,age+lag])
  }
  for(const args of members)recipient(...args)
- printWork(cx,cy,width)
+
 }
 
 const sparks=(()=>{
@@ -215,7 +216,7 @@ const sparks=(()=>{
 })()
 function bind(time,age){
  const parent=g.globalAlpha,enter=ramp(age,.05,1.1)
- const x=mix(480,695,enter),size=mix(innerWidth/innerHeight<.8?383:365,426,enter)
+ const x=wallPose[0]
  g.save();g.globalAlpha*=enter
  const hubX=175,hubY=247
  const cloud=g.createRadialGradient(hubX,hubY,28,hubX,hubY,180)
@@ -238,13 +239,15 @@ function bind(time,age){
  g.shadowColor='#4e0a68';g.shadowBlur=13
  label(g,'Slide Studio SDK',175,388,30,620,'#fff','center')
  g.restore()
- printWork(x,247,size)
+ drawBindings(tagInk,x,age,parent)
+}
+function drawBindings(g,x,age,parent){
  const types=english?['Author','Source','License']:['署名','来源','许可']
  for(let i=0;i<3;i++){
   const k=ramp(age,1.08+.5*i,1.97+.5*i)
   if(!k)continue
   const px=mix(350,x,k),py=247+(i-1)*67
-  g.save();g.translate(px,py);g.globalAlpha*=k
+  g.save();g.translate(px,py);g.globalAlpha*=k*parent
   rectPaint(g,-104,-27,208,54,27,'#221036b5','#ffffff52',1.4)
   g.beginPath();g.moveTo(-76,0);g.lineTo(-69,7);g.lineTo(-56,-8);g.lineWidth=3.5;g.strokeStyle='#ffcbf5';g.stroke()
   label(g,types[i],15,0,27,575,'#fff','center')
@@ -254,7 +257,7 @@ function bind(time,age){
 
 function activeTrack(idx){return idx===0||idx===1?0:idx===2?1:idx===3?2:idx===4||idx===5?3:-1}
 function hide(){
- area.hidden=true;player.hidden=true;stopClip();previous=prior=-1;off=0
+ area.hidden=true;player.hidden=true;stopClip();wallPose=null;previous=prior=-1;off=0
 }
 window.drawOriginStory=(now,idx)=>{
  const track=activeTrack(idx)
@@ -270,8 +273,8 @@ window.drawOriginStory=(now,idx)=>{
  if(english!==locale)movieTitle()
  if(previous!==track||off){
    prior=off||previous===3?-1:previous;priorStart=epoch
-   if(track===0){releasePhoto();lastDriftTime=-1;for(const col of columns)col.hold=0}
-   previous=track;off=0;epoch=now;stopClip()
+
+   previous=track;off=0;epoch=now;beginWall(track,prior,epoch);stopClip()
  }
  if(area.hidden)area.hidden=false
  const width=area.clientWidth
@@ -283,13 +286,19 @@ window.drawOriginStory=(now,idx)=>{
  }
  const small=innerWidth/innerHeight<.8
  const time=reduce?4:now*.001,age=reduce?4:Math.max(0,(now-epoch)*.001)
- if(track!==0&&(prior!==0||age>=.48)&&!skyWall.hidden){skyWall.hidden=true;releasePhoto();lastDriftTime=-1}
+ moveWall(track,age,now,small,width/960)
+ stamps.hidden=track!==2&&(prior!==2||age>=.48)
+ if(!stamps.hidden){
+   if(stamps.width!==canvas.width){stamps.width=canvas.width;stamps.height=canvas.height}
+   tagInk.setTransform(stamps.width/960,0,0,stamps.height/504,0,0)
+   tagInk.clearRect(0,0,960,504)
+ }
  g.setTransform(canvas.width/960,0,0,canvas.height/504,0,0)
  g.clearRect(0,0,960,504)
  const step=reduce?1:ramp(age,0,.48)
  const present=(id,local,alpha)=>{
    if(id<0||alpha<.001)return
-   if(id===0){drift(local,alpha);return}
+   if(id===0)return
    g.save();g.globalAlpha=alpha
    if(id===1)share(local,time,small)
    else if(id===2)bind(time,local)

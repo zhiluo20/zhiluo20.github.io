@@ -3345,6 +3345,7 @@ function sizeStory(){
  document.body.style.height=(last+ih)+'px'
  for(const [tag,id] of [['creators','creatorTitle'],['free','freeTitle'],['question','coreQuestion']])anchors[tag]=storyBeat(linesOfStory.indexOf(el(id)))
  for(const [i,name] of ['openworks','interaction','shared','binding','signature','respect'].entries())anchors[name]=storyBeat(firstWork+i)
+ for(const [i,name] of ['inspiration','free','replicate','ecosystem','diffusion','people','studioidea','personal','welcome'].entries())anchors[name]=storyBeat(firstWork+6+i)
  anchors.storynight=storyBeat(linesOfStory.length-1)
  anchors.storyline=storyBeat(1)
  anchors.report=storyBeat(reportBeat)
@@ -3397,8 +3398,10 @@ function scrollStory(now,lift){
  if(live){
   const textAt=(!auto&&goal>=storyStop&&goal<=storyFinish&&storyLock===goal)?clamp((goal-storyStop)/6.5):progress
   linesAt(textAt*readTime,lift,exit,now)
-  if(front>=firstWork-2&&front<=firstWork+6&&typeof window.drawOriginStory!=='function')useScript('origin-story.js?v=3')
+  if(front>=firstWork-2&&front<=firstWork+5&&typeof window.drawOriginStory!=='function')useScript('origin-story.js?v=4')
   if(typeof window.drawOriginStory==='function')window.drawOriginStory(now,front-firstWork)
+  if(front>=firstWork+4&&typeof window.storyAfterCredits!=='function')useScript('story-finale.js?v=1')
+  if(typeof window.storyAfterCredits==='function')window.storyAfterCredits(now,front-firstWork-6,exit)
   // Stretch the last amber light across the author and attribution chapters.
   const sun=frames(progress,[[0,.06],[.32,.93],[.63,1.91],[.84,2.98],[1,3.98]])[0]
   if(!reduce||paintedSun!==sun||lastStoryPaint<0){
@@ -3407,6 +3410,7 @@ function scrollStory(now,lift){
   }
   story.style.setProperty('--dusk',moon)
  }
+ if(!live&&el('storySpark'))el('storySpark').hidden=true
  if(!live&&!el('makingCredit').hidden)el('makingCredit').hidden=true
  const community=el('community')
  show(community,ramp(exit,.02,.98))

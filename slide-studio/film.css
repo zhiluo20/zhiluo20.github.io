@@ -1243,12 +1243,12 @@ html:lang(en) #agentHistory .taskLine:last-child{top:520px}
 /* The projection stays inside the lower part of the story, clear of the text. */
 #makingCredit{position:absolute;top:64%;left:50%;width:min(94vw,92vh,1260px);aspect-ratio:960/504;transform:translate(-50%,-50%);pointer-events:none;isolation:isolate}
 #creditScene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#sourceMovie{position:absolute;left:50%;top:50%;display:block;overflow:hidden;transform:translate(-50%,-50%);box-shadow:0 12px 38px #15041e55,0 0 0 1px #ffedf54d;pointer-events:auto;isolation:isolate;touch-action:pan-y pinch-zoom;padding:0}
+#sourceMovie{position:absolute;left:50%;top:50%;display:block;overflow:hidden;transform:translate(-50%,-50%);pointer-events:auto;isolation:isolate;touch-action:pan-y pinch-zoom;padding:0}
 #sourceMovie[hidden],#makingCredit[hidden]{display:none}
 #sourceClip{display:block;position:absolute;left:0;top:0;max-width:none;max-height:none;pointer-events:none;object-fit:fill;transform-origin:0 0}
 @media(max-height:560px) and (min-aspect-ratio:79/100){#makingCredit{width:80vh;top:66%}}
 /* The alpha mask fades the photos into the live sky, including every gutter. */
-#driftWall{position:absolute;inset:-3% 0;overflow:hidden;isolation:isolate;perspective:1200px;perspective-origin:50% 50%;background:none;pointer-events:auto;touch-action:pan-y pinch-zoom;
+#driftWall{position:absolute;inset:-3% 0;overflow:hidden;isolation:isolate;perspective:1200px;perspective-origin:50% 50%;background:none;pointer-events:none;z-index:2;transform-origin:50% 50%;
 -webkit-mask-image:radial-gradient(ellipse 64% 56% at 50% 50%,white 44%,#ffffffe3 63%,transparent 94%);
 mask-image:radial-gradient(ellipse 64% 56% at 50% 50%,white 44%,#ffffffe3 63%,transparent 94%)}
 #driftWall[hidden]{display:none}
@@ -1256,3 +1256,33 @@ mask-image:radial-gradient(ellipse 64% 56% at 50% 50%,white 44%,#ffffffe3 63%,tr
 #driftPlane>div{position:absolute;top:0;width:200px;transform-style:preserve-3d}
 #driftPlane img{position:absolute;left:0;display:block;width:200px;height:132px;object-fit:cover;border-radius:14px;background:transparent;box-shadow:0 1px 0 #fff4,inset 0 0 0 1px #fff4;transform-origin:center}
 @media(max-aspect-ratio:79/100){#driftWall{inset:-13% 0}}
+
+#driftWall,#driftWall *{pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#storyStamps{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+#storyStamps[hidden]{display:none}
+/* Two independent opacity ramps leave the native credit copy fully opaque.
+   The blur samples the playing movie only in the feather, without a duplicate. */
+#sourceMovie{
+ border:0;background:none;box-shadow:none;border-radius:0;
+ --edgeX:linear-gradient(to right,transparent,#fff1 3%,#fff7 9%,#fffd 15%,white 21%,white 79%,#fffd 85%,#fff7 91%,#fff1 97%,transparent);
+ --edgeY:linear-gradient(to bottom,transparent,#fff2 2.6%,#fff8 6.5%,#fffe 11.5%,white 14%,white 86%,#fffe 88.5%,#fff8 93.5%,#fff2 97.4%,transparent);
+ -webkit-mask-image:var(--edgeX),var(--edgeY);-webkit-mask-composite:source-in;
+ mask-image:var(--edgeX),var(--edgeY);mask-composite:intersect
+}
+#sourceMovie:after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ -webkit-backdrop-filter:blur(clamp(3px,.57vw,10px));backdrop-filter:blur(clamp(3px,.57vw,10px));
+ --outerX:linear-gradient(to right,white 4%,transparent 19%,transparent 81%,white 96%);
+ --outerY:linear-gradient(to bottom,white 1.5%,transparent 12%,transparent 88%,white 98.5%);
+ -webkit-mask-image:var(--outerX),var(--outerY);-webkit-mask-composite:source-over;
+ mask-image:var(--outerX),var(--outerY);mask-composite:add
+}
+@media(max-aspect-ratio:79/100){
+ #sourceMovie{--edgeX:linear-gradient(to right,transparent,#fff2 2.7%,#fff8 7.5%,#fffe 13%,white 16%,white 84%,#fffe 87%,#fff8 92.5%,#fff2 97.3%,transparent)}
+ #sourceMovie:after{--outerX:linear-gradient(to right,white 2%,transparent 14%,transparent 86%,white 98%)}
+}
+
+#storySpark{position:absolute;left:50%;top:61.7%;transform:translate(-50%,-50%);width:min(98vw,93vh,1260px);aspect-ratio:2;pointer-events:none;z-index:1}
+#visitCommunity{z-index:2}
+#storySpark[hidden]{display:none}
+@media(max-height:480px) and (orientation:landscape){#storySpark{width:74vh;top:65%}}
