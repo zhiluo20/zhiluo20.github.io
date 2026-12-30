@@ -1,0 +1,52 @@
+Slide Studio · 创意中心
+
+React Bits · David Haz
+许可见 react-bits.txt
+Lightfall   https://reactbits.dev/backgrounds/lightfall
+Depth Carousel   https://reactbits.dev/components/depth-carousel
+Dark Veil   https://reactbits.dev/backgrounds/dark-veil
+Grid Motion   https://reactbits.dev/backgrounds/grid-motion
+Strands   https://reactbits.dev/animations/strands
+Gradient Blinds   https://reactbits.dev/backgrounds/gradient-blinds
+Dome Gallery   https://reactbits.dev/components/dome-gallery
+Floating Lines   https://reactbits.dev/backgrounds/floating-lines
+Circular Gallery   https://reactbits.dev/components/circular-gallery
+Light Tunnel   https://reactbits.dev/backgrounds/light-tunnel
+Infinite Menu   https://reactbits.dev/components/infinite-menu
+Hyperspeed   https://reactbits.dev/backgrounds/hyperspeed
+Silk   https://reactbits.dev/backgrounds/silk
+Iridescence   https://reactbits.dev/backgrounds/iridescence
+Card Swap   https://reactbits.dev/components/card-swap
+Liquid Ether   https://reactbits.dev/backgrounds/liquid-ether
+Accordion Gallery   https://reactbits.dev/components/accordion-gallery
+Orb   https://reactbits.dev/backgrounds/orb
+Bounce Cards   https://reactbits.dev/components/bounce-cards
+Ghost Fibers   https://reactbits.dev/backgrounds/ghost-fibers
+Masonry   https://reactbits.dev/components/masonry
+Color Bends   https://reactbits.dev/backgrounds/color-bends
+Flex Carousel   https://reactbits.dev/components/flex-carousel
+Aurora   https://reactbits.dev/backgrounds/aurora
+Stack   https://reactbits.dev/components/stack
+
+Uiverse · Strong Squid · Galahhad
+https://uiverse.io/Galahhad/strong-squid-82
+许可见 uiverse-LICENSE.txt
+
+Unsplash · 摄影
+https://unsplash.com/license
+media/album-0.jpg  Zoshua Colah   https://unsplash.com/photos/skyscrapers-and-buildings-make-up-a-city-skyline-Zr1iXHWenfg
+media/album-1.jpg  Dmitrii Maksimiuk   https://unsplash.com/photos/ancient-petras-treasury-building-carved-into-red-sandstone-cliffs-6yFP4mTiRNg
+media/album-2.jpg  Anthony DELANOIX   https://unsplash.com/photos/flatiron-building-new-york-EnaKGQNeC5w
+
+liquidGL · NaughtyDuk
+https://github.com/naughtyduk/liquidGL
+许可见 liquidgl-LICENSE.txt
+
+Platform logos · Simple Icons 11.15.0
+https://github.com/simple-icons/simple-icons/blob/11.15.0/icons/apple.svg
+https://github.com/simple-icons/simple-icons/blob/11.15.0/icons/windows11.svg
+https://github.com/simple-icons/simple-icons/blob/11.15.0/icons/linux.svg
+https://github.com/simple-icons/simple-icons/blob/11.15.0/icons/github.svg
+
+MCP · https://github.com/simple-icons/simple-icons/blob/develop/icons/modelcontextprotocol.svg
+Slide Studio MCP · https://github.com/zhiluo20/slide-studio-sdk/tree/main/adapters/mcp

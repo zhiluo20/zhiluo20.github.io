@@ -1,107 +1,330 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f5f4f0">
-<meta name="description" content="Slide Studio is a local-first presentation workspace for Mac and iPad. Make editable slides, compose motion and present on your own terms.">
-<meta property="og:title" content="Slide Studio — Make ideas move.">
-<meta property="og:description" content="A new presentation workspace for Mac and iPad.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="用 Slide Studio 意映工坊制作演示文稿。在幻灯片中展示交互图表、网页和动效，下载《余晖》示例与完整 AI 指令和四页讲稿。">
+<link rel="canonical" href="https://www.mecury.co.uk/slide-studio/">
+<meta property="og:title" content="Slide Studio 意映工坊">
+<meta property="og:description" content="下一代演示文稿是什么样的？">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.mecury.co.uk/slide-studio/">
-<meta property="og:image" content="https://www.mecury.co.uk/slide-studio/assets/icon.webp">
-<link rel="canonical" href="https://www.mecury.co.uk/slide-studio/">
-<link rel="icon" type="image/webp" href="assets/icon.webp">
-<link rel="stylesheet" href="site.css">
-<title>Slide Studio — Make ideas move.</title>
-<script src="site.js" defer></script>
+<meta property="og:image" content="https://www.mecury.co.uk/slide-studio/media/icon.png">
+<title>Slide Studio · 下一代演示文稿是什么样的？</title>
+<link rel="icon" href="media/icon.png">
+<link rel="stylesheet" href="film.css">
+<link rel="license" href="uiverse-LICENSE.txt" title="UIverse · Galahhad">
+<link rel="author" href="sources.txt" title="素材来源">
+<link rel="license" href="liquidgl-LICENSE.txt" title="liquidGL · NaughtyDuk">
+<link rel="preload" href="media/icon.png" as="image">
+<link rel="preload" href="media/afterglow.webp" as="image">
+<script defer src="media/weave.js"></script>
+<script defer src="weave-player.js"></script>
+<script defer src="film.js"></script>
 </head>
 <body>
-<a class="skip" href="#main" data-zh="跳至主要内容">Skip to content</a>
-<header class="site-header">
-  <nav class="nav wrap" aria-label="Main navigation">
-    <a class="brand" href="#top"><img src="assets/icon.webp" alt="" width="38" height="38"><span>Slide Studio</span></a>
-    <div class="nav-links"><a href="#canvas" data-zh="工作台">Workspace</a><a href="#motion" data-zh="动效">Motion</a><a href="#present" data-zh="演讲">Present</a></div>
-    <div class="nav-end"><button id="language" class="language" type="button" aria-label="Switch to Chinese">简中</button><a class="nav-cta" href="#release" data-zh="发布信息">Release info <span aria-hidden="true">↗</span></a></div>
-  </nav>
-</header>
-<main id="main">
-<section class="hero wrap" id="top">
-  <div class="hero-intro">
-    <div class="eyebrow"><span class="status-dot"></span><span data-zh="全新的演示文稿工作台 · Mac 与 iPad">A NEW PRESENTATION WORKSPACE · MAC &amp; IPAD</span></div>
-    <h1><span data-zh="让创意">Make ideas</span><br><em data-zh="动起来。">move.</em></h1>
-    <div class="hero-aside"><p data-zh="从第一张画布到最后一幕。自由编辑、精心编排动效，在自己的设备上完成整场演示。">From the first blank canvas to the final frame. Compose freely, bring your ideas to life, and present from your own device.</p><a class="primary" href="#canvas"><span data-zh="体验交互演示">Explore the workspace</span><span aria-hidden="true">↓</span></a></div>
+<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="heroPaper" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+      <!-- Lift the light paper only. Keep the original alpha and midtones. -->
+      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 1
+        0 0 0 0 1
+        0 0 0 0 1
+        .2126 .7152 .0722 0 0"/>
+      <feComponentTransfer>
+        <feFuncA type="table" tableValues="0 0 0 0 0 0 0 0 0 0 0 0 0 0 .006 .04 .19 .58 .92 .92 .92"/>
+      </feComponentTransfer>
+      <feComposite in2="SourceGraphic" operator="atop"/>
+    </filter>
+  </defs>
+</svg>
+<main id="film" aria-label="Slide Studio《余晖》">
+  <div id="back"></div>
+  <div id="camera">
+   <div id="window"><canvas id="artwork" width="1600" height="900" aria-label="余晖 · 河畔灯光节"></canvas></div>
+   <div id="intro">
+     <canvas width="1152" height="648" id="sunset"></canvas>
+     <div class="shade"></div>
+     <canvas id="ambient" width="2" height="2" aria-hidden="true"></canvas>
+     <img id="openMark" width="1024" height="1024" src="media/icon.png" alt="" draggable="false" fetchpriority="high">
+     <div id="heroName"><span lang="zh-Hans">意映工坊</span><span lang="en">Slide Studio</span><button type="button" id="scroll" inert>向下滚动 <i aria-hidden="true"></i></button></div>
+     <h1><span>下一代演示文稿</span><span>是什么样的？</span></h1>
+   </div>
   </div>
-  <div id="canvas" class="demo-anchor">
-  <div class="demo-toolbar"><span class="label"><span class="small-dot"></span><span data-zh="交互式体验 · 概念演示">INTERACTIVE CONCEPT DEMO</span></span><span data-zh="示例文稿 / 03 页">Sample document / 03 slides</span></div>
-  <div class="studio" id="studio">
-    <div class="windowbar">
-      <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div><span class="window-title">Form &amp; Motion.sld</span>
-      <div class="mode-switch" role="group" aria-label="Preview mode">
-        <button type="button" data-mode="edit" aria-pressed="true" data-zh="编辑">Edit</button><button type="button" data-mode="present" aria-pressed="false" data-zh="放映">Present</button>
-      </div>
+  <section id="sampleScene" aria-label="AI 生成示例">
+    <div id="sampleDeck">
+      <canvas width="1600" height="900" id="sampleStage" aria-label="余晖河畔灯光节示例预览"></canvas>
     </div>
-    <div class="ribbon" aria-hidden="true"><span class="ribbon-side"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14"/></svg><span>＋</span></span><span class="ribbon-center"><span>T</span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12" rx="2"/><circle cx="15" cy="15" r="6"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 17 6-6 4 4 3-3 4 4"/></svg><svg viewBox="0 0 24 24"><path d="M4 20v-8m5 8V4m5 16V9m5 11V2"/></svg></span><span class="ribbon-side"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg><span>✳</span></span></div>
-    <div class="workspace">
-      <div class="thumbnail-strip" role="group" aria-label="Slide navigation">
-        <button type="button" class="thumb selected" data-slide="0" aria-label="Slide 1" aria-current="true"><span>01</span><span class="mini mini-a"><i></i><b>FORM<br>IN MOTION.</b></span></button>
-        <button type="button" class="thumb" data-slide="1" aria-label="Slide 2"><span>02</span><span class="mini mini-b"><i></i><b>A SHIFT<br>IN SCALE.</b></span></button>
-        <button type="button" class="thumb" data-slide="2" aria-label="Slide 3"><span>03</span><span class="mini mini-c"><i></i><b>THE<br>FINAL FRAME.</b></span></button>
-      </div>
-      <div class="canvas-area"><div class="paper-frame"><div class="paper" id="paper" data-scene="0" aria-live="polite">
-          <div class="paper-grain"></div><div class="artwork"><div class="orb"><div class="orb-inner"></div><div class="orb-cut"></div></div><div class="ring ring-a"></div><div class="ring ring-b"></div><div class="orbit-line"></div></div>
-          <div class="slide-header"><span>STUDIO / 01</span><span id="slide-tag">01 — FORM</span></div>
-          <div class="slide-copy"><div class="slide-kicker" id="slide-kicker">A STUDY IN EXPRESSION</div><strong id="slide-title">Form<br>in motion.</strong><div id="slide-caption">An idea is never still.</div></div>
-          <div class="slide-footer"><span>FORM &amp; MOTION</span><span id="slide-number">01 / 03</span></div>
-      </div></div></div>
-      <aside class="inspector" aria-label="Transition options">
-        <div class="inspector-title" data-zh="切换">Transition</div>
-        <div class="inspector-label" data-zh="进入本页">Between slides</div>
-        <div class="transition-options" role="group" aria-label="Transition">
-          <button class="effect active" type="button" aria-pressed="true" data-effect="morph"><span class="effect-symbol morph-symbol"></span><span>Morph</span></button>
-          <button class="effect" type="button" aria-pressed="false" data-effect="fade"><span class="effect-symbol fade-symbol"></span><span>Fade</span></button>
-          <button class="effect" type="button" aria-pressed="false" data-effect="push"><span class="effect-symbol push-symbol"></span><span>Push</span></button>
+    <article id="sampleText">
+      <h2>《余晖》河畔灯光节</h2>
+      <p>含完整 AI 指令和四页讲稿</p>
+      <a href="media/afterglow.sld" id="getSample" download="河畔灯光节 - AI示例文稿.sld">下载 AI 生成示例 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></a>
+    </article>
+  </section>
+  <section id="plotGallery" aria-label="交互图表画廊">
+    <div id="plotWall"><canvas id="crystalField" aria-hidden="true"></canvas></div>
+    <article id="plotCopy">
+      <h2>交互图表</h2>
+      <p>把数据做成会动的图表。<br>轻点图表看细节，现场回应提问。</p>
+      <button id="browsePlots" type="button">浏览 26 种图表 <span aria-hidden="true">↓</span></button>
+    </article>
+  </section>
+  <section id="gallery" aria-label="创意中心">
+    <div id="tiles"></div>
+    <div id="artcopy"><h2>创意中心</h2><p>把网页和动效放进演示文稿。<br>现场翻相册、点按钮，边讲边互动。</p><button id="explore">浏览创意素材 <span>↓</span></button></div>
+    <div class="curator"><strong>React Bits</strong><span id="wallCount">9 件素材</span><span>David Haz</span></div>
+  </section>
+  <section id="origins" aria-label="创意中心素材来源">
+    <h2>动效、控件、照片，一处选用。</h2>
+    <div class="sourcesRow">
+      <article class="sourceGroup" id="motionGroup">
+        <div class="floatBox">
+          <button id="motionStack" class="floatArt" aria-label="切换 React Bits 相册预览">
+            <canvas width="512" height="288"></canvas><canvas width="512" height="288"></canvas><canvas width="512" height="288"></canvas>
+          </button>
         </div>
-        <div class="inspector-rule"></div><div class="inspector-label" data-zh="持续时间">Duration</div><output id="duration-read">0.8 s</output><input id="duration" type="range" min="300" max="1500" step="100" value="800" aria-label="Transition duration">
-        <p class="hint" data-zh="改变转场后，点击下一张查看效果。">Choose an effect, then move to the next slide.</p>
-      </aside>
+        <div class="sourceWords"><h3>React Bits</h3>
+        <button id="cycleMotion">切换相册动效</button>
+        <a id="motionLink" target="_blank" rel="noopener" href="https://reactbits.dev/components/dome-gallery">David Haz <span>↗</span></a></div>
+      </article>
+      <article class="sourceGroup" id="switchGroup">
+        <div class="floatBox"><div class="floatArt"><label class="theme-switch">
+  <input type="checkbox" aria-label="切换日间与夜间" id="dayNight" class="theme-switch__checkbox">
+  <div class="theme-switch__container">
+    <div class="theme-switch__clouds"></div>
+    <div class="theme-switch__stars-container">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 55" fill="none">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M135.831 3.00688C135.055 3.85027 134.111 4.29946 133 4.35447C134.111 4.40947 135.055 4.85867 135.831 5.71123C136.607 6.55462 136.996 7.56303 136.996 8.72727C136.996 7.95722 137.172 7.25134 137.525 6.59129C137.886 5.93124 138.372 5.39954 138.98 5.00535C139.598 4.60199 140.268 4.39114 141 4.35447C139.88 4.2903 138.936 3.85027 138.16 3.00688C137.384 2.16348 136.996 1.16425 136.996 0C136.996 1.16425 136.607 2.16348 135.831 3.00688ZM31 23.3545C32.1114 23.2995 33.0551 22.8503 33.8313 22.0069C34.6075 21.1635 34.9956 20.1642 34.9956 19C34.9956 20.1642 35.3837 21.1635 36.1599 22.0069C36.9361 22.8503 37.8798 23.2903 39 23.3545C38.2679 23.3911 37.5976 23.602 36.9802 24.0053C36.3716 24.3995 35.8864 24.9312 35.5248 25.5913C35.172 26.2513 34.9956 26.9572 34.9956 27.7273C34.9956 26.563 34.6075 25.5546 33.8313 24.7112C33.0551 23.8587 32.1114 23.4095 31 23.3545ZM0 36.3545C1.11136 36.2995 2.05513 35.8503 2.83131 35.0069C3.6075 34.1635 3.99559 33.1642 3.99559 32C3.99559 33.1642 4.38368 34.1635 5.15987 35.0069C5.93605 35.8503 6.87982 36.2903 8 36.3545C7.26792 36.3911 6.59757 36.602 5.98015 37.0053C5.37155 37.3995 4.88644 37.9312 4.52481 38.5913C4.172 39.2513 3.99559 39.9572 3.99559 40.7273C3.99559 39.563 3.6075 38.5546 2.83131 37.7112C2.05513 36.8587 1.11136 36.4095 0 36.3545ZM56.8313 24.0069C56.0551 24.8503 55.1114 25.2995 54 25.3545C55.1114 25.4095 56.0551 25.8587 56.8313 26.7112C57.6075 27.5546 57.9956 28.563 57.9956 29.7273C57.9956 28.9572 58.172 28.2513 58.5248 27.5913C58.8864 26.9312 59.3716 26.3995 59.9802 26.0053C60.5976 25.602 61.2679 25.3911 62 25.3545C60.8798 25.2903 59.9361 24.8503 59.1599 24.0069C58.3837 23.1635 57.9956 22.1642 57.9956 21C57.9956 22.1642 57.6075 23.1635 56.8313 24.0069ZM81 25.3545C82.1114 25.2995 83.0551 24.8503 83.8313 24.0069C84.6075 23.1635 84.9956 22.1642 84.9956 21C84.9956 22.1642 85.3837 23.1635 86.1599 24.0069C86.9361 24.8503 87.8798 25.2903 89 25.3545C88.2679 25.3911 87.5976 25.602 86.9802 26.0053C86.3716 26.3995 85.8864 26.9312 85.5248 27.5913C85.172 28.2513 84.9956 28.9572 84.9956 29.7273C84.9956 28.563 84.6075 27.5546 83.8313 26.7112C83.0551 25.8587 82.1114 25.4095 81 25.3545ZM136 36.3545C137.111 36.2995 138.055 35.8503 138.831 35.0069C139.607 34.1635 139.996 33.1642 139.996 32C139.996 33.1642 140.384 34.1635 141.16 35.0069C141.936 35.8503 142.88 36.2903 144 36.3545C143.268 36.3911 142.598 36.602 141.98 37.0053C141.372 37.3995 140.886 37.9312 140.525 38.5913C140.172 39.2513 139.996 39.9572 139.996 40.7273C139.996 39.563 139.607 38.5546 138.831 37.7112C138.055 36.8587 137.111 36.4095 136 36.3545ZM101.831 49.0069C101.055 49.8503 100.111 50.2995 99 50.3545C100.111 50.4095 101.055 50.8587 101.831 51.7112C102.607 52.5546 102.996 53.563 102.996 54.7273C102.996 53.9572 103.172 53.2513 103.525 52.5913C103.886 51.9312 104.372 51.3995 104.98 51.0053C105.598 50.602 106.268 50.3911 107 50.3545C105.88 50.2903 104.936 49.8503 104.16 49.0069C103.384 48.1635 102.996 47.1642 102.996 46C102.996 47.1642 102.607 48.1635 101.831 49.0069Z" fill="currentColor"></path>
+      </svg>
     </div>
-    <div class="playbar"><span class="playbar-label" data-zh="文稿预览">Document preview</span><div class="play-controls"><button id="prev" type="button" aria-label="Previous slide">‹</button><button id="play" type="button" aria-label="Play demo" aria-pressed="false">▶</button><button id="next" type="button" aria-label="Next slide">›</button></div><span id="counter">01 / 03</span></div>
+    <div class="theme-switch__circle-container">
+      <div class="theme-switch__sun-moon-container">
+        <div class="theme-switch__moon">
+          <div class="theme-switch__spot"></div>
+          <div class="theme-switch__spot"></div>
+          <div class="theme-switch__spot"></div>
+        </div>
+      </div>
+    </div>
   </div>
-  <div class="demo-foot"><span data-zh="试试翻页、切换转场或预览放映。">Try changing slides, transitions, or preview modes.</span><span data-zh="网页示意，非应用截图">Web illustration · not an app screenshot</span></div>
+</label>
+</div></div>
+        <div class="sourceWords"><h3>UIverse</h3>
+        <label for="dayNight">试试昼夜开关</label>
+        <a target="_blank" rel="noopener" href="https://uiverse.io/Galahhad/strong-squid-82">Galahhad <span>↗</span></a></div>
+      </article>
+      <article class="sourceGroup" id="photoGroup">
+        <div class="floatBox">
+          <button class="floatArt" id="photoStack" aria-label="翻看下一张 Unsplash 照片"><img src="media/album-0.jpg" alt="纽约的城市天际线" draggable="false"><img src="media/album-1.jpg" alt="佩特拉的砂岩立面" draggable="false"><img src="media/album-2.jpg" alt="纽约熨斗大厦" draggable="false"></button>
+        </div>
+        <div class="sourceWords"><h3>Unsplash</h3>
+        <button id="cyclePhoto">翻看摄影作品</button>
+        <a id="photoLink" target="_blank" rel="noopener" href="https://unsplash.com/photos/skyscrapers-and-buildings-make-up-a-city-skyline-Zr1iXHWenfg"><b>Zoshua Colah</b> <span>↗</span></a></div>
+      </article>
+    </div>
+    <button id="seeCreator">查看素材署名 <span>↓</span></button>
+  </section>
+  <section id="credits" aria-label="素材作者与来源">
+    <div id="feature" aria-label="背景动效预览">
+      <canvas id="detailArt" width="768" height="432" aria-hidden="true"></canvas>
+    </div>
+    <article id="byline">
+      <h2>查看素材作者<br>和使用许可</h2>
+      <div id="label"><strong id="artTitle">Silk</strong><span id="artAuthor">David Haz</span></div>
+      <p id="assetHint">在 Slide Studio 里可查看署名和原作链接。</p>
+      <div class="originLinks"><a id="source" href="https://reactbits.dev/backgrounds/silk" target="_blank" rel="noopener">在 React Bits 查看原作 <span>↗</span></a><a class="licence" href="react-bits.txt" target="_blank" rel="noopener">许可</a></div>
+      <button id="allArt">←　返回创意中心</button>
+    </article>
+  </section>
+  <section id="sdk" aria-label="Slide Studio SDK">
+    <canvas id="weave" aria-label="流光织幕，使用 Slide Studio SDK 打包的实时光带"></canvas>
+    <div class="weaveControl">
+      <label for="warmth"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h9m4 0h5M3 17h5m4 0h9"/><circle cx="14" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg>拨动滑块，编辑素材</label>
+      <div class="toneLine"><span>冷暖</span><output id="colorReadout" for="warmth" aria-live="off">0%</output><button id="resetColor" aria-label="恢复素材默认光色" title="恢复默认光色"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></div>
+      <div class="toneRail"><input type="range" min="0" max="100" step="1" aria-label="实时调整流光织幕的冷暖" id="warmth" value="0"></div>
+    </div>
+    <article>
+      <img src="media/sdk.webp" width="76" height="76" alt="">
+      <h2>Slide Studio SDK</h2>
+      <p>把代码做成可编辑的动效。<br>在幻灯片上拖动滑块，实时调整光色。</p>
+      <a class="sample" download="流光织幕.sldasset" href="media/LuminousWeave.sldasset">下载当前动效 <span>↓</span></a>
+      <div class="devLinks"><a href="https://github.com/zhiluo20/slide-studio-sdk/blob/main/README.zh-CN.md" target="_blank" rel="noopener">开发文档 <span>↗</span></a><a href="https://github.com/zhiluo20/slide-studio-sdk/releases" target="_blank" rel="noopener">下载 SDK <span>↗</span></a></div>
+    </article>
+  </section>
+  <section id="mcp" aria-labelledby="mcpTitle">
+    <div class="mcpBody">
+      <h2 id="mcpTitle">Slide Studio MCP</h2>
+      <p class="mcpLead">为你的 Agent Harness 接入 10 个演示工具</p>
+      <div class="mcpNetwork">
+        <svg class="wires" viewBox="0 0 900 246" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="mcpWire"><stop stop-color="#7796ff"/><stop offset=".62" stop-color="#ceafff"/><stop offset="1" stop-color="#ffadcd"/></linearGradient>
+            <path id="codeRoute" pathLength="100" d="M192 66 C292 66 280 123 365 123 H451"/>
+            <path id="agentRoute" pathLength="100" d="M192 180 C292 180 280 123 365 123 H451"/>
+            <path id="resultRoute" pathLength="100" d="M458 123 H765"/>
+          </defs>
+          <g class="wirebase"><use href="#codeRoute"/><use href="#agentRoute"/><use href="#resultRoute"/></g>
+          <g class="signal"><use href="#codeRoute" class="codePath"/><use href="#agentRoute" class="deepPath"/><use href="#resultRoute" class="outPath"/></g>
+        </svg>
+        <div class="agentButtons" role="group" aria-label="选择创作示例">
+          <button type="button" data-agent="codex" aria-pressed="true"><img src="data:image/png;base64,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" alt="">Codex</button>
+          <button type="button" data-agent="deepseek" aria-pressed="false"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOEAAADhCAYAAAA+s9J6AAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAA4aADAAQAAAABAAAA4QAAAAAYn8bHAAAhzUlEQVR4Ae1dXZLbuLUGSNmZt1FWYGYFrR1Yj6lUJu4d2I/J3FT17MDxDsZVubnz2N6BOpO6dR/bO5BXEHoF0bzNjEXifh8oSJRafxRBEqQOqrpJ8QcEPuDDOTg4AJSSIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgkBtBHTtGCQCQeAEArd/Nkk+yt8Yo1+iwo2NMvPMZO//9x/P5ydevYrbo6vIpWSyUwSyKJsqE71GIhJjU6KTWD9bgJyL2Q867TRxAXw8CiANkoQBI0ApqHT8EllMStkca2Wmmc4mpWtXeyqSsAdFf/udGf/8sxpHEf+WY5dknWl7bmKzyPMR/tTiq6/UYva9Xrhnuj5aKaii6W46IBETHccvdq9f42/pEwZY6pQey9EyIclYUY2xUmSstBorYzYkRP+KyUeFXigN4hkcca61SnO1/DQajeZdEpKNR/ZFvUUKv9sPs76PM/Xu2lVSkYT7a0erV9ekyzX6TDrJtHqhTZxoSD5joM6tyEa2lcPWTzDVBZwutIrn2S/Ze1ybuettH5fL5QTpmBz6LlTSSaZz3k8PPXMN14WEHZVymXgg3UuSDpIugWqSWNmGdG1oVTmRY7wxVVE8hzR67EIaUgouf82nyNNBEiJ/opKioISElev35S8cIh7ollwe6943U1zFX/5ZqW5sb1YKFgYZNgiHAiS9mhCXa1ZJhYSHqoen65QIv/6qklhlUL02Eq8B4rkUp1qbD7nKH0fLUTr7726MNJEZoS9Ly6hL1qEjrKRR/hF37w89MfTrV0NCkmGfhXFfATtLo7t3icWRrTstgzBM3MQRVEwTQS3zLvFcEu0R6t0c/awP0TKa/fOHON262eKPlSr6O60L6+2JT9shDOD1eK3S8GQ7dQLAYG47iUMTvrMq5nn+W5dAraOvcf7Ewujubx03lkZ3eWFM/lMURf+hBdLk2U+ZjtPykID7PiUejSv43guQbooIEvw1HWgZfVQm/xD/Ju6kD1jO4O/RAD2LrVX0Tfn6kXMrvdF43F8jEXspCdcV3mS2Y0+yQeJ8XUiceOysitst8crMsTocqRDgztOHEBcuGzsMoKNoEWMYAH8LfHfxx29ByvX3I1gESbyncRz9Zr2bcxNl7//192eP9aLx8zbHM6GGYjjl7PgSuLS9zuJ8gbK978KQdHZKG3iwNyTcMmqsVDxtIhSegdSh2oMSXxX6+WVfGVFbuWz8xqytfiRo+fuVY633QopvP3BMsF40/t6O2TiybKpFiedBxC+5QlnPrkkiBk3CLeLtGjVQwhULuVqV6MfTC6X0LM70rCsDzD6YdBR/jcaRDValgMfRsOlxFqsXf/zrF9uwDEUqsi7TRsCuCrs1ZWeK4Ei4VjXbsyZWqiiBPTw3evkw++FZGlS6qIo6B4PqCUvQvL7BuOkEUvFhCFKRBOQsEjqxo6Gh9rblTBEMCZ3UA/CTOIpetmFNrF4/QntDz0NSQx067KNv98fdnbOPJPEUUjGBVLz501/NvCw5zo4lgAcdAdnnRXKSVZKK/EVxit+zIEjoEorW7yUSlcACkuAo4QQCtNjOvo8XJx7r8+2EUtG54cED5+Mfvv111pd5iK5e7xBwXR502+OPTknIRNqxNPT3lNFTpCfBn4QeI8DuBC3FII/PXFjJAek6ic3o5ptvlw9xjqGYgOciniIgwUHjwnx1Q8It8qloiuQkSsIgEKBDBMYIbeVqIEM09tzCFW9CNTVU4805BCxj06pjIVtJADcFgHdKR2+paiAxSTlBcn4+AnQIYIGf/8ZgnkSerfHmbfZrdst6FUrOqhKQ6W5NHbXS70t+i6ktrwDgBN8OBrhQCrBqOtinCG0qEF386MBQNS8XPM/6MzU6gvqbj1G/Oh1btPWbbooXdK1aISE603RehnVI3wK45ALA5ZU9CKDXlRj0kyAJOndVc8njuB49iAoHBne1uaNejS1iCIBEbNXtjRK47JwPNXlapWsFHw/bWDVKQiYSE0uRMC7yY/0o2XpJ8IcA+kj6FTCeI8qZv2h7FxPG3uBtE2UpUn5fJ/Wss+zXMo7d5URcvNY3GQ4JsNb+DsNpN5cOp6EBTRlnYyR06qeJ7ADlxGVAjn4RsJJAR6+hbaR9Md37RWAdW8IFpVDvKltNWVftciI5xiXhErk2LFn/19gScv0VnKx8k8d2LLS03Ej5mbPOi+VImiEhM1V4CGjrIXBWguShyxHQahqrZylwD2IJQbplWWf31vv9ZpqPzGfgcFIt3SLerkukKwno+/uCvYzWz0NYMA7vktAR8NAApYeESxRPEUBrbW4zTOsIwWxvsuwzZpqkqKxta0An1VJHPkx6nlrnECwpUqUf9xT6i6/YBbn4ttchCiHgxQXi48UElYk+l29hLXzDsvAR6SVxcAlGENC28pe8X/MdqqU37NvtxuPqJzFaCYkpnkl2n2vlN1VR3+qoy6BIwFaK8NBHWPGm6LXQ57KzmQhcmQBzO1HJDuhzh1Lv6zqkG62WiG7OKJ2BMIvUq2A8s7gspV5+Zvq8SEIhIKEMKiRdSsXnz7HIlOluGUMN32POaWSJsG5SM4CB8C0xwaUEfwEEnS6xBhATUpuEQsAAynN/EpxUvKORjOW0/zH/V+0cQJN9Qsyp/9hPxwj5a1dccHUTmsGdbr9/eiyhXC7lMx0b+FAtw4zLpKigx/Du/F5hrIjV120abUxkUl1Iw6QDBMYmxypusU6gft7i+12k4XC20ReMdPRvN2H5Yklo9ew4vxUCHsY6oDuohO36WnK5RUgg/HUUMGwTlvpZwqHUH+TVi0nIxV0BMvxAA2tlSnmV0y0ErHoKX8u7NqynnGYEt6w5UrDYSkV7P5hf/oUWoIqaj+XJ2BeRkL6gWMjnNXI3CS2Hkp7jCBR9I91KP9GOF3bULzyOQnd3gT/UdLO1UU9lErIfiA0eQUCra4fY0nSHcH++7PqJd2xQm0p2bOI5FjaaNxV/H+MlHsSlnPZKJHT9QOjat4hkXI5IznuHQMI+U6zjxohoZ76b7COQSXuHTjMJThXw2F0RoBIJpR/YTMl0GCsaUn3bJBG5DAW+gT8JmPEyz7Bl3S4SZ5OQaqg2IxpiJruRyO9eI9AoEUUarusGtk/IP1lHhvWl4uQsEooauoPa8H42SkSRhqgw2CskV9nMjQ2Wq9BZJBQ1tAzZYM/XROQ6QGx4feX02qUhPHjm3Kzn0HzPkyQUNdRXVexFPJaIdiaG5wWUKA25byJQSHuBhL9E0pH9gbtlHYryKAlFDT0E26CvUwJyAaU7nyuZURpy67OrM9IcUUNdLTpKQlFDHUzXd7SD+lg2o6gDfvJv1dI8e7DqmZ8og47llBrqEn+QhLZPkEdTPDhxD8vx6hCwnlE+B/SplmGpxmtQS1Pm85ga6mrTQRKyBcRCNi/xoLcOuvuoHHuDgO0j+hxHpHUwzqLZwPuH8JsFAZHPfdbQ3dLfS0KRgrswXfVv/0Rc9Q8HSkRLwCpbf+8loUjBqybdvswLEfeh8vRaZQIyiickFCn4FFm5YhEQIh6vCBcRkFE+ISEXyMFydTe4B9AlCAJbCDRGRLiUvO+r1bRIt3lfRQUto/qEhFwghwvllB+Sc0GghEAjRIyfRfc6z9/BvWuGby1K3wv5NMW4p00302+HYC5ILYaDNoGqKNbX/w5W0TtcBdgSBIGDCIAoZpaZ7P0hd6yDbx65weGQYr6qnS6XHHm0y1tsJObI/4O1gNbcrHRLEopBpsty7d230Uj7nwZFQseZeh+w5TSl9DM6e1dH+pVLe0sS/umv5g7rX/wNDwBgCYLAWQhAKviXiPRZtpvJFmuFdl0fUyCBPyxchUm5vrfqXpOQqih2pHkLQL87C3p5SBDYIMAl3R85U4AeIucMUG9ePXz2p/8yr61QsPtFHH6uwTupwkRc5Ouj0fmcK8hd2u87lsb1uqNWFVXx5NjDck8QOICA3UseTt8JnL7HaNDP8hQ5ENfmMrcma18rS/FN/BVSL8N6MM+fR+ns+3iB642ENQkjNboxxTbWjXxIIh0+AlCrJqslFWtvX73SzBKgRiI2FRZIc4ohBhBMp1wVG/6eKRcuLqResUx9Ux938VoStpRh9005DhgBEhEVelx3++oGNbMU6Xsk4ew+itjGjbtIFaSLca/9YElo992OVAK9XoIg4AMBt6TixUvvR2b0Av3BRIHVHgMl3ozW19kP3RBuX14sCYsB+ijxzMGSqN/+NHAdY9esjZrRje6/nSj55RuBBEa+N5ilP0E/8UOVfiI1M+4Hb7ej9pkq7AHBVcGbMK7USaYloY7jotW5LKaCbJodWejXJv+J0ZRF/ZNoMz3WUfz1+jpICFIm+M0O/pgeO2gQit/rh+SkhwiwoeUsfZIqwdo1j1z+/ZT1tBivjl/i3U1D3cPMn5vkUc3+YErxbvLsY6bjlMu5XWpFYjp+/lmNo0iNY5Pbra3yPP+t1hHIaiYgOFUTFspVFMy5BdiH56D5TGDqR3cnfol9MB4wBjg7Jo0aUkWDhWpUoz+48hrX8Jmrb0VatY6LFVJzh5hVTZbZBNbbF7mhihK9ACkT3J/gTwjpgAr/yLKaotHmIPzNN98u9w56N6aKBozP6PL+oH6MliQg1NAGw4qcj/yEk5ajUZbYIRWrwkJKCiEJT19Cgkb0jdIR9g9UL3fJeG2qKAttxL4ZrFDsi1UKNPG2bWEqScsUiX0sScmbok8phKxUiN0+nJTJCJdJeKYobBuWT5EsNqxXE0Z97meVpKQQsr9VNiEZ0YjS9W2BviPVVv5dTRgVxg+b8V5neh8hFVaLg5mbVja2rFdVsKvCTFGpKWHWVuvC0EUsgutXW8t4ryvhhYkfrayPlV/ne1QHV5W/8vtNvuAIifTN0cd4vEIypjCAPNLjv/B93FitpV/dZM27LG6OE14qIeyQAt5fXPbp5t+6UjIetVqvMGGZpfhbq/FsqCA1X9nhBNwYZNjZKz6UPBZ9QoyMVw4Ys+OYXuX3OnjhisgIculZFat1GRt4tkB9XW+D3ouyrVaddLrEdKRq7zT/dHTxejKwqEbRslcFxQr3r78/exw9j77nzGhYhd8D4kf8ofIOINAtC8suXDJsRGzi5/GMuIDI90AjHQAiu1lYfPVVeGU9glWq8vDEbs769rvc+rPPWGx+GvSaJudBTI+iwqvovOd3nlrj8meT5iPzkzH6NR5Jdh7r7U+6VF7q0dVkprfWmKnyIbS4Yw0f0CrvhPask4z0qsfs6b6t9LUPzrHJzbTu/oKUpFy+L+B1Xvbl/dS1Bf2ZTz3UxX3rwH3JhylBt5ywL4kkkHdW6ts9VvqaRyb+1GsDhVZTzFzgUiVzDICndgA8z37a+Pbqs1RvYgIfz3vMC1SDkIgcgwy023ExCa3aU0P1CYR/W8ngSl8w4afZL9ncGihQofFA36Q904t0m6kbAMdizosYlkEQM4Wb2KdzFyoaFBEDtYyirNTlJETl5EA/IxlSWPWLZpCKae+lIhsQNJTW+G2sSx9sLlFqfTb/srS7x67ye7AIh0PEMC2jBP7iPuHBUhvIDUpFWlF7uCr0qRJIICXfmCh6e+5OvCTiAPqIQVpGWVhRHWsapxVxfUhGNMRAKfHj/4xmmVr21WyfwoA2R9mwP7QVcH2iovgVp7Jt3TjwwxGR45B45El8B14L5TJn1GOu63n94bYTXVMSmmQ5WiZtJ7rt7/VgVehdSOgMPaPF12B/B46HQiUlGbcDVNRYZZPti4d/kYiZ+fIBcT8efirAO845PMCkMUkRrWeXpg2tae+HKc7N+0YS9GKAf26i7P2P/xjdU5JbtXr/FtWJ0vEN/UnPxYENklL5A55Pz32n8+cCNsoQm1qSEK2rXYaic5BbSgCJyP0HCq8SM8NnL27Amk2ynnMtF/cNqmFcQRq/U3etdHQ+wKVLx09pXe3XGGK4RhkiXYuEeN8u0FSlJT1evOHfZYWm6xt3IwrYvWussF5PGU06VlBzKV9bnVc2WGy0Av24J74QL1XOY5uZqEtC1EOVnNu5bzNjTX8r5H4iVpGeZFE2dY2jNZ5F8UtqLru4FK5c1Q0WJCKnSiG+dDfOwH4HbZQhVphPiCUF6qBmHbmzfS1snVh78S4rYoheJZZsmA3BZQbhNfOfzHBSs5kC1N1yquXKRbUUHjVJ4B4181wtP4VcoSIU2KJmAhOd66RmHL193almgfWRSLYpVhVYbXWHhZX2SEFrlKthmHN5hzr0iPgDDWH3BwlafXUUhWuUThDX1QZXGQMjIsuDZNyVfl7LiXkPWC3lwlGfQ5y+VC4EDNZX7w+UI+D50Aftd/O773fARNyXXK/XgrWWQspHOvp3qIP0rhBqjRO6SNDfuIpB+01+95/1jog15x86FJjvXOWP+J26a0EcAx8fdBhRHa3bJ2RcV90vdGDy2DMiehti4tZiUMcDs5Zuj5eWyymk84gmag8JSuB58XLIfqRVMOoVET0NMQUoDYMfmnB1CpON7WxjD9JQVFIHKo+9IWJF/9FyHnfPKQ1hIcBfECH4oQmHUmSwUyk8KVJ3ocZRVNId8BwRUTFnuOWhodv5gJ+f3rQY5jccS2k/VFEWIeatGg7W+6gg3grTT90KIxZWzPBnHpgpBt3f+OhOcL93IM+/LkNvVFGCFOX5aOFjmKJAXFTSfTXPzjww+Qc0dvN99wO4Zr1eMOP+DisKTOqk54iPap1oq77bG1WUGRtxY0+uPVI1lweeF5X0ADDxb+JHbJCZQDUd4xEcgwtIk3kT63iM1do+nLOj7m4OKEmzSMFHteuJ3v1RRYkhuoNKwb9w5d7kw7tC32MJwXe2f8DIJawRYCWl2he4ryW7JpDY5iEz0WOx+/Jxh46CfNmUFnK8N8X7Cf66ClBF9d/++XeNWS79CHahJ2uciaIU6lItVYRZth78Omc8KX9L2CDAhgkV9h5qH7cAf4M7483dYM6YpilKMokh1eAE/ol7zbvl450LGGfOcAV2+g1nWoF8Ed7pWgIqhl6pokxwQUIYZ+rMsGdELoDIidF6gmk0j6G7C7k0t3kkEVGpH7A2KBuqaZvfrvitRBmTQKpMudf8s7hoVNF1WTAeEBT3Y67mlgRCPiYLvqLm4+jZZkIzL4YeLAlpnAGoICIoVD9gUeDoZjXHcF4/uuHFwP4W+ocPlDbIHf9CDivJuFM3dn6GkAFN7cuYed8afzuLgno/JGHqDUiPA8De0hRQRKwkcRbNApx1ERBK1ZMCDSzlSuPV3+z2DUtC23KYjBMffWUgETe24wVLtZRreUIazvCkVfGOvyF3TyCwwMpyn6xAOfFgaLctCZko/4OsZsolFkLLcEjpIRGNXkItDXb8MCS4TqVljlHvXtoh1iRswO9PpOGpaoP7xapohkRMz3hcHtmPQGGQKa0wt/+xMK+uSchW2b/fn0jDU8Uu/cNTCJ11v7dSkLlbk5A//KuksPzJFCdCezSU+oePRx+Um/sQ6LUUZIa2SNiASopPiDTcV3N2rzWjiex+ZZC/ey0FWSJbJGRFwBKIHNvzaa0TaXhm3Q92rZYz09/BY72XgsRsi4S84HF+IaNbBZGGDoljR1FLj6Gz917vpSBz9YSEsYnnWMKQ0tBnEGl4Jpqilp4JlHNR66lFtJzLJyRsrhL4mzhazsAQz0UtPatUByEFmdMnJOTFBqykjDbhFB4ZwCcUx4Oopcfxwd0UtfShvPPUyTcCfmAvCVdWUt8GGsIgaumZlaE5jeTMBAT9mH6k723fHLUPQbqXhLYC5NlH65V+6M2Lr4taei50opY+RQqTN+Yqzx5sHX16u5dX9pKQOWnIQMOoRS0lCmcEUUufgMTpdg9cKuTJnR5fOEjChtUhUUvPrDQNl8OZqQjmscEYY8qIHiQhH6I6pJTGXxNB1NJzURW1FGYYqqFYsW4oxphy2R8lYcOtcKKMfpXpbFJOkJw/RaCkls5wd/H0icFfSbF20Yf4eTwYY0y5xI6SkA82KQ3RuiUK2zhzta5youT8KQIk4pXOPUSjo2dDsobulu5JEjYsDcdQNG59rf68m7mh/b7SuYdzNj62Hg6tQFf5OUlCPtekNET01loqRFyVyJHDFc49TIc0KH+oaDEUeF745tvlG6Wjt3g6Oe+Nyk+lAPx9/Cy6D20QFss3jlerx6k8VwuuvdllGu1iu7FCWdi1SysD3ZMXuN/hB67DM2QpyLI4m4Srgr9bFTzUSP8BfcS5Nvn7kDrgRb7zWzRAL22OsQUz90HnNsy5Xn6mitgFIVtoFP0X8Pkxsh/IldzfD52AhMSuO3oONgSj6UVr0SJMjI7usl8yFIKanZOupp8pfF2jOwwSJ+5bWBCX89gWWsUpVqj+yBWq2yYjuwhQ4a0qj3St0+bS2OujUY+Z+vLhxx+ep73Ox5mJP6tP6OJqwzBAIkLqvK67O5BLc50j1VAsz3GDOJKdeFYrT6spCHmH1bTfgozfgYxT+87Ow038ZKNIVW1oa5dSG+J4oN3JqgngAoyzEgmdYQCqwmOjedFqGutnr7seuvj5Z7tXxCnVm/e3yNhWA+KI2Hh5NFrYm8jX3ZGBuaVtcrj/rBIJGYXV0U32EacpfzcUULG7H7pYbX6yODOPazLGavT2m78sb9uQirY84NBsJciZCQ30sXTIA/LHMK9MQkbWkhuV7e/42LjyGADH7lHywwjz07Fn9tyjqnproqg1FZUOzazASEu6Jz19uGQtoUMekD9WCBeRsEU1KKE1FhtX3rXZ3yoDhsqd4jf/KgX2bV1/EZu/eNmK+lACXDehp/1DS8BrGIo4VH4XkZCRtagGQc3TtzR+ZL9mrah4ZbBqrjJgVVSk/44SvcmGxDWMPSMiVH09u2YCsq5dTEK+3KIaZCuzHb5oWKowX+XgaS3WhBLdNiQNpt8RkRUbeUAFDzogfWaWmS8fbIMedFKbTRy0pnqBFsyWt4BuXX3xPDCekiT0h2xqbJHWWarw+M4tSndcr4QbetuoWaaW765pKOIQkrUkISPtoPVt3dfUs+9sspaKDanXrNiZyd5jEt4jyyi0cI1jgcfKoDYJGTmJSLWixUJv1XJq1SW/wzKUTtMm1WsrYTDoHdrQxbWOBTZOQn6gg0JPrOVUtTMm18SwDC2oUBkbM9rYPjt8cUMiIizGaabiTvxtjxGhy3u1+4TlxHNwmuZ4VixcT8r3mjwv1BvzkKts1mQf4w/fmkkcYfaCMexr+QwLRDZHo/Jgx8qgWfiK3JYJ1F5K3YL0vmK+OB7kregTL5ejtOsZKRfnwuOLXknIdHVgqHFwYCUu9IGgglECNDGzoYVGJmUFpWrvszEJkIirRgerBWBGCnfYbcpI5SpHyEfvJGRmOyTiakGg5qQix/o41IBsTpnXBgIqqIH1tFjUyFdjEiARHXSOkHPsCJbmavnp2gjZCAmJbpdExOcbk4oNqqSuUvK4qph+1dOAiejybvONaWIfr0k6NkZCotoxEddS0WeBtiAJXYXk0fuYqCMip4sh/gn+xvxQYGHVCOmrkI6NkpAF2zURkQRvrSvzQvczqItvEG9blTd1hgxfahqJuFwuJ9qQiAEP6ANkBG/lV0QX3v/GScgsB0BEJuPi1pWVlmvMjKL8ljtLIa6EEbYYirTT6ORx7c1eeNZsQB4sGVshIXEMhIiuSLcICb11YfLsJxObRZ6P8KcWUaTGUbQc60yPjdYTHUU3GJqYIILERdL20XANHi6Cyx2JPA1jFER8hobFDrt0lrcKWA6OjK2RkCAHRkRX7jTiLGCZW6CSLxTWj+FvpaFuGjMGQGNcT/Dw2L3Q8TH1rp627//rA8JVQ+rXeOUjYVXjaJWETFzRr4Jap/RrfJySRUJ1BLxLA1cuIPgrJIflMq6erE7eSDE2/O7Hf4zuO/m6h4+2TkKm2VnoAvLi8ABlJ1F4JWPPDDYlwPX38TP1zteYainiVk47ISFz5ogYuKm8lULw8BFLRkixtUm/jksY+4mRim+hmr/qh7ai779k6t3/eeoneyiPSlF0RkKmctPyjqAC9cYwUAngDh52hEzxbfZ1oa4VhqdMxymNTi5Nu36bLI/VCnOKhqlYKxps3uD5sXsnzKNIwtrlEqjBpna+AolgY3jCDAZrdNokbGshK62jr3GrRDi74PFk+9rm5UDOkCfpE3opix4bBrzkvweRpFBP57QYI62hEHMBFbz3y+V3qo7uVryNetoLT47d5A/5t3WfW+bRjGOnKo+mmBf4ElI1sUM5W9KzNRhSEND7jJPWUl/6UFAkdOnq4QCyS/rQjpA0T+c5usYyMqMXucl/BzX2BfqOSQukTJEe/FGtzj5yorUvpwXE21kIkoREQ9TTzuqE+3BKSXNqQSpnzBmNlglJScloKCGddMRvjc10cI1qLKK0x+LcXtj6t+m/Fm6GeN46T6RchJlrwHIJSq6ANwTyuZwHS0Im0LW4VH9QGD0xlztoe3206uel64E6YhIBa2U1WaKjmEYfS8I8z39rz3f+RVH0H2fJpQshb9ON8PlzlfZ1DHAni3t/Bk1Cl2IWKrZLm2J/ew5lTHE9cffk6BWBFI0djC/5R5/+qV5TOMDIekFCh7uoqA6JRo5W+tH4MnTJ0wh6NSLtFQmZz7KKai104ZjLaxRDp6+m0BEfh2To6BTNCz7eOxK6PAoZHRK1jrX6frW+LC+vEegtCV0OhIwOiUrHVKRfJbwafbj3JHToCBkdEkePqZDvKD6d3BwMCR16QkaHxPq4QCGnmL8Jq+dwBrjXuRvAyeBI6MrEkTFSo5ti8NguTTHB/UMDxe7VoRztcIPJ808YLJ/HBkvP93Sqz1AK5FA+BkvCcoYdIQPxeSwnzfd5igjxV7h1cc8HGW7wDbH/+K6ChA42R8YnPo/9HeZYqZqcI1gQb4huXa78hnq8KhKWC5GE5ARW6/PoVFatEuvnWHjkhKi2bpEOE3bnJss+08VraP6U5bIa+vnVknC3YElKri0a088xjl/Qv3EzybWVGQIuSdtOzCUHZvpWCukcTMM5CgmPlOXvsRTgaKQSeBFPS/PnkiOv1L9l0KfjkhSYMQBJ99nkJv2CKTt9XT+lPiASgyAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgIAgIAoKAICAICAKCgCAgCAgCgoAgcCYC/w81n5n5BwegRwAAAABJRU5ErkJggg==" alt="">DeepSeek</button>
+        </div>
+        <div class="mcpBridge">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-label="MCP" role="img"><path d="M13.85 0a4.16 4.16 0 0 0-2.95 1.217L1.456 10.66a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l9.442-9.442a2.49 2.49 0 0 1 3.541 0 2.49 2.49 0 0 1 0 3.541L8.59 12.97l-.1.1a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l.1-.098 7.03-7.034a2.49 2.49 0 0 1 3.542 0l.049.05a2.49 2.49 0 0 1 0 3.54l-8.54 8.54a1.96 1.96 0 0 0 0 2.755l1.753 1.753a.835.835 0 0 0 1.18 0 .835.835 0 0 0 0-1.18l-1.753-1.753a.266.266 0 0 1 0-.394l8.54-8.54a4.185 4.185 0 0 0 0-5.9l-.05-.05a4.16 4.16 0 0 0-2.95-1.218c-.2 0-.401.02-.6.048a4.17 4.17 0 0 0-1.17-3.552A4.16 4.16 0 0 0 13.85 0m0 3.333a.84.84 0 0 0-.59.245L6.275 10.56a4.186 4.186 0 0 0 0 5.902 4.186 4.186 0 0 0 5.902 0L19.16 9.48a.835.835 0 0 0 0-1.18.835.835 0 0 0-1.18 0l-6.985 6.984a2.49 2.49 0 0 1-3.54 0 2.49 2.49 0 0 1 0-3.54l6.983-6.985a.835.835 0 0 0 0-1.18.84.84 0 0 0-.59-.245"/></svg>
+        </div>
+        <img class="mcpProduct" src="media/icon.png" alt="Slide Studio">
+      </div>
+      <p id="mcpExample" aria-live="polite">用 Codex 把一份大纲做成可编辑的演示文稿。</p>
+      <a class="mcpGuide" href="https://github.com/zhiluo20/slide-studio-sdk/tree/main/adapters/mcp#readme" target="_blank" rel="noopener noreferrer">查看 MCP 接入指南 <span>↗</span></a>
+    </div>
+  </section>
+
+  <section id="end" aria-label="下载 Slide Studio">
+    <img src="media/icon.png" alt="" width="152" height="152">
+    <h2>Slide Studio</h2>
+    <a class="cta" lang="en" title="Slide Studio 1.0.0 for Mac · DMG · 1.31 GB" href="https://github.com/zhiluo20/slide-studio-releases/releases/download/v1.0.0-20/Slide-Studio-1.0.0-20.dmg"><svg aria-hidden="true" focusable="false" class="osLogo apple" viewBox="0 0 24 24" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Available on Mac <svg class="downloadArrow" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></a>
+    <ul class="platforms" lang="en">
+      <li><strong><svg aria-hidden="true" focusable="false" class="osLogo windows11" viewBox="0 0 24 24" fill="currentColor"><path d="M0,0H11.377V11.372H0ZM12.623,0H24V11.372H12.623ZM0,12.623H11.377V24H0Zm12.623,0H24V24H12.623"/></svg>Windows</strong><small>Coming soon</small></li>
+      <li><strong><svg aria-hidden="true" focusable="false" class="osLogo linux" viewBox="0 0 24 24" fill="currentColor"><path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.132 1.884 1.071.771-.06 1.592-.536 2.257-1.306.631-.765 1.683-1.084 2.378-1.503.348-.199.629-.469.649-.853.023-.4-.2-.811-.714-1.376v-.097l-.003-.003c-.17-.2-.25-.535-.338-.926-.085-.401-.182-.786-.492-1.046h-.003c-.059-.054-.123-.067-.188-.135a.357.357 0 00-.19-.064c.431-1.278.264-2.55-.173-3.694-.533-1.41-1.465-2.638-2.175-3.483-.796-1.005-1.576-1.957-1.56-3.368.026-2.152.236-6.133-3.544-6.139zm.529 3.405h.013c.213 0 .396.062.584.198.19.135.33.332.438.533.105.259.158.459.166.724 0-.02.006-.04.006-.06v.105a.086.086 0 01-.004-.021l-.004-.024a1.807 1.807 0 01-.15.706.953.953 0 01-.213.335.71.71 0 00-.088-.042c-.104-.045-.198-.064-.284-.133a1.312 1.312 0 00-.22-.066c.05-.06.146-.133.183-.198.053-.128.082-.264.088-.402v-.02a1.21 1.21 0 00-.061-.4c-.045-.134-.101-.2-.183-.333-.084-.066-.167-.132-.267-.132h-.016c-.093 0-.176.03-.262.132a.8.8 0 00-.205.334 1.18 1.18 0 00-.09.4v.019c.002.089.008.179.02.267-.193-.067-.438-.135-.607-.202a1.635 1.635 0 01-.018-.2v-.02a1.772 1.772 0 01.15-.768c.082-.22.232-.406.43-.533a.985.985 0 01.594-.2zm-2.962.059h.036c.142 0 .27.048.399.135.146.129.264.288.344.465.09.199.14.4.153.667v.004c.007.134.006.2-.002.266v.08c-.03.007-.056.018-.083.024-.152.055-.274.135-.393.2.012-.09.013-.18.003-.267v-.015c-.012-.133-.04-.2-.082-.333a.613.613 0 00-.166-.267.248.248 0 00-.183-.064h-.021c-.071.006-.13.04-.186.132a.552.552 0 00-.12.27.944.944 0 00-.023.33v.015c.012.135.037.2.08.334.046.134.098.2.166.268.01.009.02.018.034.024-.07.057-.117.07-.176.136a.304.304 0 01-.131.068 2.62 2.62 0 01-.275-.402 1.772 1.772 0 01-.155-.667 1.759 1.759 0 01.08-.668 1.43 1.43 0 01.283-.535c.128-.133.26-.2.418-.2zm1.37 1.706c.332 0 .733.065 1.216.399.293.2.523.269 1.052.468h.003c.255.136.405.266.478.399v-.131a.571.571 0 01.016.47c-.123.31-.516.643-1.063.842v.002c-.268.135-.501.333-.775.465-.276.135-.588.292-1.012.267a1.139 1.139 0 01-.448-.067 3.566 3.566 0 01-.322-.198c-.195-.135-.363-.332-.612-.465v-.005h-.005c-.4-.246-.616-.512-.686-.71-.07-.268-.005-.47.193-.6.224-.135.38-.271.483-.336.104-.074.143-.102.176-.131h.002v-.003c.169-.202.436-.47.839-.601.139-.036.294-.065.466-.065zm2.8 2.142c.358 1.417 1.196 3.475 1.735 4.473.286.534.855 1.659 1.102 3.024.156-.005.33.018.513.064.646-1.671-.546-3.467-1.089-3.966-.22-.2-.232-.335-.123-.335.59.534 1.365 1.572 1.646 2.757.13.535.16 1.104.021 1.67.067.028.135.06.205.067 1.032.534 1.413.938 1.23 1.537v-.043c-.06-.003-.12 0-.18 0h-.016c.151-.467-.182-.825-1.065-1.224-.915-.4-1.646-.336-1.77.465-.008.043-.013.066-.018.135-.068.023-.139.053-.209.064-.43.268-.662.669-.793 1.187-.13.533-.17 1.156-.205 1.869v.003c-.02.334-.17.838-.319 1.35-1.5 1.072-3.58 1.538-5.348.334a2.645 2.645 0 00-.402-.533 1.45 1.45 0 00-.275-.333c.182 0 .338-.03.465-.067a.615.615 0 00.314-.334c.108-.267 0-.697-.345-1.163-.345-.467-.931-.995-1.788-1.521-.63-.4-.986-.87-1.15-1.396-.165-.534-.143-1.085-.015-1.645.245-1.07.873-2.11 1.274-2.763.107-.065.037.135-.408.974-.396.751-1.14 2.497-.122 3.854a8.123 8.123 0 01.647-2.876c.564-1.278 1.743-3.504 1.836-5.268.048.036.217.135.289.202.218.133.38.333.59.465.21.201.477.335.876.335.039.003.075.006.11.006.412 0 .73-.134.997-.268.29-.134.52-.334.74-.4h.005c.467-.135.835-.402 1.044-.7zm2.185 8.958c.037.6.343 1.245.882 1.377.588.134 1.434-.333 1.791-.765l.211-.01c.315-.007.577.01.847.268l.003.003c.208.199.305.53.391.876.085.4.154.78.409 1.066.486.527.645.906.636 1.14l.003-.007v.018l-.003-.012c-.015.262-.185.396-.498.595-.63.401-1.746.712-2.457 1.57-.618.737-1.37 1.14-2.036 1.191-.664.053-1.237-.2-1.574-.898l-.005-.003c-.21-.4-.12-1.025.056-1.69.176-.668.428-1.344.463-1.897.037-.714.076-1.335.195-1.814.12-.465.308-.797.641-.984l.045-.022zm-10.814.049h.01c.053 0 .105.005.157.014.376.055.706.333 1.023.752l.91 1.664.003.003c.243.533.754 1.064 1.189 1.637.434.598.77 1.131.729 1.57v.006c-.057.744-.48 1.148-1.125 1.294-.645.135-1.52.002-2.395-.464-.968-.536-2.118-.469-2.857-.602-.369-.066-.61-.2-.723-.4-.11-.2-.113-.602.123-1.23v-.004l.002-.003c.117-.334.03-.752-.027-1.118-.055-.401-.083-.71.043-.94.16-.334.396-.4.69-.533.294-.135.64-.202.915-.47h.002v-.002c.256-.268.445-.601.668-.838.19-.201.38-.336.663-.336zm7.159-9.074c-.435.201-.945.535-1.488.535-.542 0-.97-.267-1.28-.466-.154-.134-.28-.268-.373-.335-.164-.134-.144-.333-.074-.333.109.016.129.134.199.2.096.066.215.2.36.333.292.2.68.467 1.167.467.485 0 1.053-.267 1.398-.466.195-.135.445-.334.648-.467.156-.136.149-.267.279-.267.128.016.034.134-.147.332a8.097 8.097 0 01-.69.468zm-1.082-1.583V5.64c-.006-.02.013-.042.029-.05.074-.043.18-.027.26.004.063 0 .16.067.15.135-.006.049-.085.066-.135.066-.055 0-.092-.043-.141-.068-.052-.018-.146-.008-.163-.065zm-.551 0c-.02.058-.113.049-.166.066-.047.025-.086.068-.14.068-.05 0-.13-.02-.136-.068-.01-.066.088-.133.15-.133.08-.031.184-.047.259-.005.019.009.036.03.03.05v.02h.003z"/></svg>Linux</strong><small>Coming soon</small></li>
+    </ul>
+    <button id="moreStudio" type="button" aria-controls="studioStory">继续下滑，了解 Slide Studio 的创作故事 <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l6 6 6-6"/></svg></button>
+  </section>
+  <section id="studioStory" aria-labelledby="storyTitle">
+    <canvas id="storyRiver" width="1600" height="900" aria-hidden="true"></canvas>
+    <article id="verses">
+      <div class="verse lead" id="startLetter"><h2 id="storyTitle">我为什么做<span>「意映工坊」</span></h2><p>你好，我是罗志，<span>一名分子生物学家，也是一名 AI 工程师。</span></p><p class="invitation">我想带你一起，一边静静欣赏落日，一边听听我的故事。</p></div>
+      <p class="verse">做科研汇报时，我一直希望能有一张接得住现场提问的幻灯片。</p>
+      <p class="verse long">比如，我刚讲到两组数据之间的差异，台下有人问：「这是大多数样本的共同变化，还是少数几个极端值拉高了平均数？」</p>
+      <p class="verse">这时候，我希望只需要在折线图上轻轻一点，每个样本的原始数据就能在大家眼前逐一展开。</p>
+      <p class="verse">我能想象出这个画面，却未必知道该怎样制图、怎样设计动画。</p>
+      <p class="verse long">后来我想，AI 都能写代码了，为什么我的想法还得等 PowerPoint 里多出一个按钮？</p>
+      <p class="verse">如果我能把脑海中的画面用一句话描述给 AI，它就能帮我实现，该有多好！</p>
+      <p class="verse">又比如，到了年底，需要做一份年度项目汇报。</p>
+      <p class="verse">明明手头已经有了一份详尽的文字报告，我却还要花上大把时间整理大纲、寻找素材、设计版式。</p>
+      <p class="verse long longest">如果能直接把报告交给 AI，让它理解我的工作，挑选合适的素材，设计出一份有审美、有逻辑、还能让我随心修改的演示文稿，那该多省心啊！</p>
+      <p class="verse">带着这些想法，我用 Vibe Coding 做出了 Slide Studio。</p>
+      <p class="verse emphasis" id="coreQuestion"><span>我试着从一个问题出发：</span><strong>如果演示文稿诞生在 AI 时代，<br>它应该是什么样子？</strong></p>
+      <p class="verse long">为此，我重新设计了演示文稿的底层架构，跳出传统 XML 文稿格式的框框，让每一页幻灯片都能直接运行代码。</p>
+      <p class="verse">复杂的动效、交互式数据可视化，甚至一个可以现场操作的产品原型，都能成为演示文稿的一部分。</p>
+      <p class="verse">你可以把想法告诉 AI，让它用代码实现，再亲手调整到满意为止。</p>
+      <p class="verse">我给它取了个中文名字，叫「意映工坊」。</p>
+      <p class="verse meaning">「意映」，是把心中所想映成眼前所见。</p>
+      <p class="verse meaning">「工坊」，是给你留一个可以动手尝试、反复打磨创意的地方。</p>
+      <h3 class="verse chapter" id="creatorTitle">让好作品被看见，<wbr>也让创作者被看见</h3>
+      <p class="verse">在制作 Slide Studio 的过程中，我接触到了许多令人惊艳的开源作品。</p>
+      <p class="verse">每当看到一个精妙的交互设计，或是一段漂亮的光影动画，我都会忍不住感叹，原来还可以这样做！</p>
+      <p class="verse">但我也时常在想，一件作品经过无数次分享和使用之后，还有多少人知道最初创造它的人是谁？</p>
+      <p class="verse long longest">因此，在整理和收录这些素材时，我逐一核对了原创设计师和作品出处，并通过专门设计的 Slide Studio SDK 素材协议，将创作者署名、作品来源和许可信息与素材绑定在一起。</p>
+      <p class="verse">我希望，哪怕一件作品辗转到了第十个人、第一百个人手里，最初创造它的人依然能够被看见。</p>
+      <p class="verse">这是我对原创设计师的一份敬意。</p>
+      <p class="verse long longest">我也希望通过这样的方式，让素材的分享和使用更加规范，让普通人不必再花费大量时间四处寻找资源，还能在欣赏优秀作品的过程中，偶然遇见属于自己的创作灵感。</p>
+      <h3 class="verse chapter" id="freeTitle">为什么选择免费？</h3>
+      <p class="verse">在 AI 时代，复刻一款软件的门槛或许会越来越低。</p>
+      <p class="verse">但我真正想建立的，是一个围绕未来演示文稿的创作生态。</p>
+      <p class="verse long">我期待有一天，一位设计师创作的粒子动效，被一位生物学老师用来讲解分子扩散，又被一位工程师用来展示产品原型。</p>
+      <p class="verse long">素不相识、来自不同行业的人，因为一个小小的创意产生了联系，而他们都能找到最初的那位设计师。</p>
+      <p class="verse meaning">这才是我心中「意映工坊」最有意思的样子。</p>
+      <p class="verse closing">所以，我选择让 Slide Studio 对个人免费开放，包括个人商业演示。</p>
+      <p class="verse">我不希望收费成为大家尝试它、使用它，或参与这个生态的第一道门槛。</p>
+    </article>
+    <button id="visitCommunity" type="button" aria-controls="community">GitHub、赞助与合作 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg></button>
+  </section>
+  <section id="community" aria-label="GitHub 项目、赞助与合作">
+    <article class="projectInfo">
+      <div class="emblem">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="gitMark" focusable="false">
+          <defs><linearGradient id="octoLight" x1="0" x2=".42" y1="0" y2="1">
+            <stop stop-color="#fff"/><stop offset=".55" stop-color="#f2f3ff"/><stop offset="1" stop-color="#b8c0f9"/>
+          </linearGradient></defs>
+          <path fill="url(#octoLight)" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+        </svg>
+      </div>
+      <h2>GitHub 项目</h2>
+      <p>获取最新版本、模板与开发工具。</p>
+      <div class="projectActions">
+        <a href="https://github.com/zhiluo20/slide-studio-releases" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看 Slide Studio 发布与素材库">Slide Studio <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/zhiluo20/slide-studio-sdk" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看 Slide Studio SDK">SDK <span aria-hidden="true">↗</span></a>
+      </div>
+    </article>
+    <article class="sponsorInfo">
+      <div class="emblem">
+        <svg class="heartMark" viewBox="0 0 160 148" aria-hidden="true" focusable="false">
+          <defs>
+            <path id="supportHeart" d="M80 139C72 139 9 94 9 54C9 12 52 -2 80 29C108 -2 151 12 151 54C151 94 88 139 80 139Z"/>
+            <radialGradient id="heartBody" cx=".28" cy=".16" r=".9">
+              <stop stop-color="#fff0f7"/><stop offset=".22" stop-color="#ffb2d5"/><stop offset=".54" stop-color="#fb6ea3"/><stop offset=".79" stop-color="#e33678"/><stop offset="1" stop-color="#ff9bda"/>
+            </radialGradient>
+            <radialGradient id="heartBlush" cx=".74" cy=".29" r=".38">
+              <stop stop-color="#ffe1fc"/><stop offset=".46" stop-color="#ffc2e5" stop-opacity=".61"/><stop offset="1" stop-color="#fa4e8b" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="heartGlass" x1="0" y1="0" x2=".65" y2="1">
+              <stop stop-color="white"/><stop offset=".34" stop-color="#ffe4fb"/><stop offset=".6" stop-color="#ff6a90" stop-opacity=".28"/><stop offset="1" stop-color="#ffe0fb"/>
+            </linearGradient>
+            <filter id="gloss" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.6"/></filter>
+          </defs>
+          <use href="#supportHeart" fill="url(#heartBody)"/>
+          <use href="#supportHeart" fill="url(#heartBlush)" stroke="url(#heartGlass)" stroke-width="1.6"/>
+          <g fill="none" stroke-linecap="round" filter="url(#gloss)">
+            <path d="M21 49Q28 23 50 23M94 28Q117 14 133 34" stroke="#fff" stroke-width="7" opacity=".91"/>
+            <path d="M100 116Q142 83 143 56" stroke="#ffe6fe" stroke-width="6" opacity=".68"/>
+            <path d="M22 73Q41 110 80 131" stroke="#ffb4ee" stroke-width="6" opacity=".65"/>
+          </g>
+        </svg>
+      </div>
+      <h2>赞助作者</h2>
+      <p>支持罗志继续开发 Slide Studio。</p>
+      <div class="projectActions">
+        <a href="https://afdian.com/a/zhiluo20" target="_blank" rel="noopener noreferrer">在爱发电赞助 <span aria-hidden="true">↗</span></a>
+      </div>
+    </article>
+      <article class="partnerInfo">
+      <div class="emblem">
+        <svg viewBox="0 0 160 160" aria-hidden="true">
+         <defs>
+          <linearGradient id="linkLight" x1="0" y1="0" x2="1" y2=".75">
+            <stop stop-color="#efffff"/><stop offset=".24" stop-color="#70dfec"/><stop offset=".58" stop-color="#279cc0"/><stop offset="1" stop-color="#abf7ff"/>
+          </linearGradient>
+          <linearGradient id="linkDepth" x1="0" y1=".35" x2="1" y2=".85">
+            <stop stop-color="#3564b8"/><stop offset=".4" stop-color="#9ba7ff"/><stop offset=".67" stop-color="#def3ff"/><stop offset="1" stop-color="#688bea"/>
+          </linearGradient>
+          <path id="rightLoop" d="M76 53l19-19a25 25 0 0 1 36 36l-24 24a25 25 0 0 1-35.5 0"/>
+          <path id="leftLoop" d="M84 107l-19 19a25 25 0 0 1-36-36l24-24a25 25 0 0 1 35.5 0"/>
+         </defs>
+         <g fill="none" stroke-linecap="round">
+          <g transform="translate(0 5)" stroke-width="21"><use href="#rightLoop" stroke="#14335b"/><use href="#leftLoop" stroke="#241a69"/></g>
+          <g stroke-width="20"><use href="#rightLoop" stroke="url(#linkLight)"/><use href="#leftLoop" stroke="url(#linkDepth)"/></g>
+          <g stroke-width="2.6" stroke="#fff" transform="translate(-1 -5)" opacity=".59"><use href="#rightLoop"/><use href="#leftLoop"/></g>
+         </g>
+        </svg>
+      </div>
+      <h2>寻求合作</h2>
+      <p>产品集成、内容共创与品牌合作。</p>
+      <div class="projectActions"><a href="mailto:support@mecury.co.uk?subject=Slide%20Studio%20%E5%90%88%E4%BD%9C%E6%B4%BD%E8%B0%88" title="support@mecury.co.uk">联系团队 <span aria-hidden="true">↗</span></a></div>
+    </article>
+  <nav id="siteLinks" aria-label="支持与条款"><a href="support/">支持</a><a href="privacy/">隐私政策</a><a href="terms/">用户协议</a><a href="en/support/" lang="en">English support</a><a href="/">Mecury ↗</a></nav>
+  </section>
+<dialog id="plotDialog" aria-labelledby="largeTitle">
+  <div class="artTools">
+    <h2 id="largeTitle"></h2>
+    <button type="button" aria-label="重播图表动画" id="restartPlot"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+    <button type="button" aria-label="关闭图表" id="closePlot"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
-</section>
-
-<section class="statement wrap section" id="motion">
- <div class="section-index">01 — <span data-zh="动效">MOTION</span></div>
- <div class="statement-top reveal"><h2><span data-zh="不是简单翻页。">More than a slide.</span><br><em data-zh="是下一幕。">A next scene.</em></h2><p data-zh="画面中的物体可以改变位置、比例与形态；多页镜头也可以共享同一个舞台。让内容之间的关系，由动效来表达。">Objects can change position, scale and shape. Adjacent scenes can share a continuous stage. Let movement express the relationship between your ideas.</p></div>
- <div class="motion-display reveal">
-   <div class="motion-cards" aria-hidden="true"><div class="motion-card card-one"><small>01 / SOURCE</small><div class="tile"></div><b>One idea.</b></div><div class="motion-card card-two"><small>02 / IN BETWEEN</small><div class="tile"></div><b>In motion.</b></div><div class="motion-card card-three"><small>03 / ARRIVAL</small><div class="tile"></div><b>New perspective.</b></div><div class="motion-path"><svg viewBox="0 0 700 220" preserveAspectRatio="none"><path d="M30 170 C200 170 260 15 400 50 S590 145 675 50" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6"/></svg></div></div>
-   <div class="motion-info"><span class="label">MORPH · ONE TAKE · KEYFRAMES</span><p data-zh="为每页选择转场，为对象设置关键帧。掌控节奏，而不是接受固定的模板效果。">Set transitions per slide and keyframes per object. Direct the rhythm rather than accept a fixed template.</p><a href="#canvas" class="text-link" data-zh="返回交互演示 ↑">Try it above ↑</a></div>
- </div>
-</section>
-
-<section class="material section wrap">
-  <div class="section-index">02 — <span data-zh="自由创作">CREATION</span></div>
-  <div class="statement-top reveal"><h2><span data-zh="不是平面截图。">Not a flat image.</span><br><em data-zh="是一张开放画布。">An open canvas.</em></h2><p data-zh="用文字、矢量图形、数据图表和本地媒体组织你的想法。HTML、SVG 与 PowerPoint 导入路径让已有内容有机会继续编辑，兼容性差异可在导入时查看。">Build with text, vector shapes, charts and local media. Import pathways for HTML, SVG and PowerPoint let existing material become part of the editable workflow, with compatibility differences surfaced during import.</p></div>
-  <div class="layer-showcase reveal">
-   <div class="layer-visual" aria-hidden="true"><div class="layer-grid"></div><div class="layer sheet-base"><span>BASE / SVG</span><div class="layer-shape"></div></div><div class="layer sheet-content"><span>CONTENT / TEXT</span><b>Colour.<br>Shape.<br>Meaning.</b></div><div class="layer sheet-chart"><span>DATA / CHART</span><div class="bar-graph"><i></i><i></i><i></i><i></i><i></i></div></div></div>
-   <div class="layer-copy"><div class="label" data-zh="可编辑的内容结构">EDITABLE BY DESIGN</div><h3 data-zh="分层，而不是压平。">Layered, not flattened.</h3><p data-zh="在支持的导入内容中保留可单独调整的对象。检查不兼容内容，继续完善你的文稿。">Keep independently editable objects where import supports them. Review incompatible content, then refine your document.</p><ul><li data-zh="文字与矢量形状">Text &amp; vector shapes</li><li data-zh="数据图表与表格">Charts &amp; tables</li><li data-zh="HTML、SVG 与 PPTX 导入">HTML, SVG &amp; PPTX import</li><li data-zh="AI 编辑建议先预览再应用">Review AI edit suggestions before applying</li></ul></div>
+  <div id="glassPreview"><canvas id="crystalDetail" aria-hidden="true"></canvas><canvas id="largePlot" width="1350" height="742"></canvas></div>
+  <div class="artBottom">
+    <span>移动指针或轻触图表，查看示例数据</span>
+    <div class="plotNav">
+      <button id="largeBack" type="button" aria-label="上一种图表"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg></button>
+      <span id="largeNumber" aria-live="polite"></span>
+      <button id="largeNext" type="button" aria-label="下一种图表"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5l7 7-7 7"/></svg></button>
+    </div>
   </div>
-</section>
-
-<section class="present section" id="present"><div class="wrap">
-  <div class="section-index">03 — <span data-zh="演讲">PRESENTATION</span></div>
-  <div class="statement-top reveal"><h2><span data-zh="两个视角。">Two perspectives.</span><br><em data-zh="同一场演讲。">One presentation.</em></h2><p data-zh="你的演讲者视图可以保留备注、当前页、下一页和计时。在独立外接屏上，观众只看到演示内容。">Keep notes, the current and next slide, and timing in the presenter view. On an independent external display, the audience sees just the presentation.</p></div>
-  <div class="presenter-art reveal"><div class="audience-screen"><div class="screen-label" data-zh="观众屏">AUDIENCE</div><div class="audience-paper"><span>FORM &amp; MOTION</span><div class="audience-orb"></div><strong>Make<br>it move.</strong></div></div><div class="presenter-screen"><div class="screen-label" data-zh="演讲者视图">PRESENTER VIEW</div><div class="presenter-ui"><div><div class="tiny-slide"><i></i><b>Make<br>it move.</b></div><small data-zh="当前页">CURRENT</small></div><div><div class="tiny-slide next-tiny"><i></i><b>New<br>perspective.</b></div><small data-zh="下一页">NEXT</small></div><div class="notes"><span>02:18</span><small data-zh="演讲者备注">SPEAKER NOTES</small><p data-zh="从形态变化引入下一幕。">Introduce the change in form before moving forward.</p></div></div></div></div>
-  <div class="present-footer"><span data-zh="独立外接屏演示示意">Independent external display · illustration</span><span>MAC / IPAD</span></div>
-</div></section>
-
-<section class="release wrap section" id="release">
- <div class="section-index">04 — <span data-zh="发布信息">RELEASE</span></div>
- <div class="release-inner reveal"><img src="assets/icon.webp" width="116" height="116" alt="Slide Studio app icon"><div><div class="eyebrow"><span class="status-dot"></span><span data-zh="正在准备发布">PREPARING FOR RELEASE</span></div><h2><span data-zh="你的想法，">Your ideas.</span><br><em data-zh="你的舞台。">Your stage.</em></h2><p data-zh="Slide Studio 为 Mac 与 iPad 打造。正式下载地址与版本信息将在发行渠道确认后公布。">Slide Studio is built for Mac and iPad. Official download links and release details will appear when distribution is confirmed.</p><a href="#canvas" class="primary"><span data-zh="再次体验">Explore the demo</span><span>↑</span></a></div></div>
-</section>
+</dialog>
 </main>
-<footer class="footer"><div class="wrap footer-inner"><a class="brand" href="#top"><img src="assets/icon.webp" alt="" width="32" height="32">Slide Studio</a><span data-zh="Mecury 的另一项创作。">Another creation by Mecury.</span><span class="help-links"><a href="en/support/" data-help="support" data-zh="支持">Support</a> · <a href="en/privacy/" data-help="privacy" data-zh="隐私政策">Privacy Policy</a> · <a href="en/terms/" data-help="terms" data-zh="用户协议">Terms of Use</a></span><a href="/" data-zh="Mecury 主页 ↗">Mecury home ↗</a><span>© 2026 Mecury</span></div></footer>
+<header id="top"><button id="home" inert aria-label="回到开场"><img src="media/icon.png" alt="" width="32" height="32">Slide Studio</button><button id="get" inert>下载 <span>↘</span></button></header>
+<footer id="bar"><button id="play"><b></b><span>自动播放</span></button><button id="again" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>重看演示</button><small id="copyright" lang="en">© 2026 Zhi Luo All rights reserved</small><span id="chapter"></span></footer>
+<div id="progress"></div>
+<noscript>请启用 JavaScript 观看演示。</noscript>
 </body>
 </html>
