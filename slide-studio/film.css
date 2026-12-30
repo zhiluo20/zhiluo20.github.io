@@ -903,3 +903,76 @@ section[data-sleep] .floatPlot{will-change:auto}
 #siteLinks a:hover{text-decoration:underline;color:white}
 @media(max-width:550px){#siteLinks{font-size:10px;bottom:max(10.5vh,60px);gap:9px}}
 @media(max-height:550px){#siteLinks{bottom:54px}}
+
+#top{z-index:11}
+#pageActions{display:flex;align-items:center;gap:clamp(15px,2.1vw,38px)}
+#languages{display:flex;align-items:center;gap:6px;position:relative;height:38px;font-size:13px;font-weight:510;color:#fff;white-space:nowrap;letter-spacing:0}
+#languages svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#languages svg:last-of-type{width:11px;height:11px;stroke-width:2}
+#languages select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;font-size:16px}
+#languages:focus-within{outline:2px solid #f1c7ff;outline-offset:3px;border-radius:6px}
+#pageActions:has(#get[inert]) #get{display:none}
+#pageActions:has(#get[inert]){gap:0}
+:lang(en) #storyTitle{padding-left:0}
+html:lang(en) #intro h1 span:nth-child(2){text-indent:0}
+html:lang(en) #intro h1{font-weight:600;letter-spacing:-.046em;line-height:1.03;gap:.08em}
+html:lang(en) #intro h1 span:nth-child(2){font-size:.86em;letter-spacing:-.04em}
+html:lang(en) #sampleText h2{font-size:clamp(22px,min(3.8vw,5.8vh),76px)}
+html:lang(en) #sampleText p{max-width:89vw;font-size:clamp(13px,min(1.34vw,2.42vh),25px);line-height:1.43;text-wrap:balance}
+html:lang(en) :is(#plotCopy,#artcopy) h2{font-size:clamp(30px,min(4.9vw,7.5vh),81px)}
+html:lang(en) :is(#plotCopy,#artcopy) p{font-size:clamp(14px,min(1.45vw,2.48vh),24px);line-height:1.45;max-width:92vw}
+html:lang(en) #origins h2{font-size:clamp(23px,min(4vw,6.2vh),70px);max-width:90vw;text-wrap:balance;line-height:1.12}
+html:lang(en) .sourceWords button,html:lang(en) .sourceWords label{font-size:clamp(13px,1.4vw,25px)}
+html:lang(en) #byline h2{font-size:clamp(24px,min(3.2vw,6vh),61px);line-height:1.08}
+html:lang(en) #byline p{line-height:1.47}
+html:lang(en) #sdk p{line-height:1.47;max-width:32em}
+html:lang(en) .verse{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;line-height:1.29;letter-spacing:-.018em;width:min(88vw,34em);font-size:clamp(18px,min(2.36vw,3.93vh),50px);font-weight:500}
+html:lang(en) .verse.long,html:lang(en) .verse.longest{font-size:clamp(16px,min(2.06vw,3.54vh),44px)}
+html:lang(en) .verse.chapter,html:lang(en) #storyTitle{font-size:clamp(30px,min(4.48vw,7.5vh),87px);line-height:1.1;letter-spacing:-.048em}
+html:lang(en) .verse.chapter{max-width:17em}
+html:lang(en) .verse.emphasis strong{font-size:1.28em}
+html:lang(en) .verse.lead{width:92vw}
+html:lang(en) .verse.lead p{line-height:1.28}
+html:lang(en) .verse.lead p span{display:inline}
+html:lang(en) #community p{max-width:94%;text-wrap:balance;white-space:normal}
+html:lang(en) #community h2{font-size:min(2.9vw,5vh,65px)}
+html:lang(en) .projectActions a{white-space:nowrap}
+@media(max-width:780px){
+ #pageActions{gap:14px}
+ #languages{gap:4px;font-size:12px}
+ html:lang(en) #get{font-size:13px;gap:4px}
+ html:lang(en) #byline h2{font-size:3.85vw}
+ html:lang(en) #origins h2{font-size:min(4.7vw,6vh)}
+ html:lang(en) #mcpExample{max-width:86vw;font-size:14px}
+ html:lang(en) .weaveControl{font-size:12px}
+ html:lang(en) #sdk p{font-size:13px}
+}
+@media(max-aspect-ratio:89/100){
+ html:lang(en) #sampleText h2{font-size:clamp(23px,6.7vw,43px);width:87vw;text-wrap:balance}
+ html:lang(en) #sampleText p{max-width:81vw;font-size:clamp(14px,3.6vw,21px)}
+ html:lang(en) :is(#plotCopy,#artcopy) h2{font-size:min(9vw,7vh)}
+ html:lang(en) :is(#plotCopy,#artcopy) p{line-height:1.45;font-size:clamp(13px,3.35vw,20px);width:87vw;text-wrap:balance}
+ html:lang(en) #origins h2{font-size:min(7.3vw,5.5vh);width:84vw}
+ html:lang(en) .sourceWords button,html:lang(en) .sourceWords label{font-size:min(4.2vw,2.3vh)}
+ html:lang(en) #byline h2{font-size:min(7vw,4.7vh)}
+ html:lang(en) #byline h2 br{display:block}
+ html:lang(en) #byline p{font-size:min(3.65vw,2.3vh);text-wrap:balance}
+ html:lang(en) #sdk p{max-width:92vw;margin:1em auto;font-size:min(3.84vw,2.27vh);text-wrap:balance}
+ html:lang(en) #community h2{font-size:clamp(19px,min(5.8vw,3.6vh),36px)}
+ html:lang(en) #community p{max-width:100%}
+ html:lang(en) .verse,html:lang(en) .verse.long,html:lang(en) .verse.longest{width:87vw;font-size:min(4.85vw,2.91vh);line-height:1.33}
+ html:lang(en) .verse.chapter,html:lang(en) #storyTitle{font-size:min(8.2vw,5.3vh)}
+ html:lang(en) .verse.lead p{font-size:min(4vw,2.54vh);max-width:80vw}
+ html:lang(en) .verse.emphasis strong{font-size:1.2em}
+ html:lang(en) #visitCommunity,html:lang(en) #end #moreStudio{font-size:min(3.54vw,2vh)}
+}
+@media(max-width:375px){
+ #languages svg:first-child{display:none}
+ #pageActions{gap:9px}
+ html:lang(en) #home{font-size:14px}
+}
+@media(max-height:465px) and (orientation:landscape){
+ html:lang(en) .verse{font-size:4.2vh;line-height:1.22;width:82vw}
+ html:lang(en) .verse.lead p{font-size:3.43vh}
+ html:lang(en) #storyTitle,html:lang(en) .verse.chapter{font-size:6.6vh}
+}
