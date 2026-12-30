@@ -1944,30 +1944,50 @@ function reelRate(pos){
  if(i===3)return pos<stageOpen?(stageOpen-launchTime)/3.55:(11.9-stageOpen)/34.4
  return (b-a)/duration
 }
-// Resume at a verified block boundary. A cache that ignores Range and
-// returns the entire asset is equally valid. Never hold up the title.
+// Reuse the HTML preload. One uninterrupted response is the fast path.
+// If it stalls, request only the bytes we have not already received.
 async function streamGeometry(file,expected){
  const block=147456,out=new Uint8Array(expected)
- let cursor=0
+ const url=mediaBase+file,priority=file==='portable.bin'?'auto':'low'
+ let cursor=0,failures=0,whole=true
  while(cursor<expected){
   const last=Math.min(expected-1,cursor+block-1)
-  let done=false
-  for(let attempt=0;attempt<3&&!done;attempt++){
-   const controller=new AbortController()
-   const timer=setTimeout(()=>controller.abort(),attempt===0?5200:9800)
-   try{
-    const res=await fetch(mediaBase+file,{headers:attempt===2?{}:{Range:'bytes='+cursor+'-'+last},cache:attempt?'reload':'default',signal:controller.signal,priority:'low'})
-    if(!res.ok)throw Error('Geometry unavailable')
-    const bytes=await res.arrayBuffer()
-    if(res.status===200&&bytes.byteLength===expected)return bytes
-    const range=res.headers.get('content-range')
-    if(res.status!==206||range!=='bytes '+cursor+'-'+last+'/'+expected||bytes.byteLength!==last-cursor+1)throw Error('Incomplete mesh')
-    out.set(new Uint8Array(bytes),cursor);cursor=last+1;done=true
-   }catch(error){
-    if(attempt===2)throw error
-    await new Promise(resolve=>setTimeout(resolve,220*(attempt+1)))
-   }finally{clearTimeout(timer)}
-  }
+  const abort=new AbortController()
+  let timer
+  const renew=()=>{clearTimeout(timer);timer=setTimeout(()=>abort.abort(),failures?9800:5200)}
+  renew()
+  try{
+    const headers=whole?{}:{Range:'bytes='+cursor+'-'+last}
+    const response=await fetch(url,{headers,signal:abort.signal,priority,cache:failures?'reload':'default'})
+    if(response.status===200){
+      if(response.body?.getReader){
+        const reader=response.body.getReader()
+        let loaded=0
+        for(;;){
+          renew()
+          const {done,value}=await reader.read()
+          if(done)break
+          if(loaded+value.length>expected){abort.abort();cursor=0;throw Error('Oversized mesh')}
+          out.set(value,loaded);loaded+=value.length;cursor=Math.max(cursor,loaded)
+        }
+        if(loaded===expected)return out.buffer
+      }else{
+        const bytes=await response.arrayBuffer()
+        if(bytes.byteLength===expected)return bytes
+      }
+      throw Error('Short mesh')
+    }
+    if(response.status!==206||whole||response.headers.get('content-range')!=='bytes '+cursor+'-'+last+'/'+expected)throw Error('Unexpected mesh range')
+    const bytes=await response.arrayBuffer()
+    if(bytes.byteLength!==last-cursor+1)throw Error('Incomplete mesh')
+    out.set(new Uint8Array(bytes),cursor);cursor=last+1
+    failures=0
+  }catch(error){
+    abort.abort()
+    if(++failures>3)throw error
+    whole=failures===3
+    if(failures>1)await new Promise(resolve=>setTimeout(resolve,180*failures))
+  }finally{clearTimeout(timer)}
  }
  return out.buffer
 }
@@ -1976,16 +1996,18 @@ async function requestNotebook(){
  if(modelPending||laptopBytes||deviceUnavailable)return
  modelPending=true
  const keys=studioBoot.assets.keys
- keys.src=mediaBase+'legends.webp'
- const labels=keys.decode().catch(()=>{})
+ if(!keys.getAttribute('src'))keys.src=mediaBase+'legends.webp'
  try{
    const bytes=await streamGeometry('portable.bin',736793)
-   await Promise.race([labels,new Promise(resolve=>setTimeout(resolve,650))])
    await readPortable(bytes)
    prepareDesk()
    invalidate()
- }catch{modelPending=false;deviceUnavailable=true}
+ }catch{
+   // Rendering remains available while the network recovers.
+   modelPending=false
+ }
 }
+
 window.addEventListener('online',()=>{
  if(!laptopBytes){deviceUnavailable=false;modelPending=false;requestNotebook()}
  if(!venueData){loadingVenue=false;failedVenue=false;if(t>.5&&t<14.6)loadVenue()}
@@ -1999,29 +2021,110 @@ function fallbackSky(time){
  for(const [x,c] of [[0,'#f491c1'],[.18,'#be568f'],[.43,'#832160'],[.72,'#421947'],[1,'#16091e']])spread.addColorStop(x,c)
  glow.fillStyle=spread;glow.fillRect(-w*2,-h*4,w*4,h*8);glow.restore()
 }
+// Millimetres measured from the display and base meshes. The preview keeps
+// the physical front/rear edges, key spacing and radii of the delivered model.
+// The 54 perimeter vertices of the glass are preserved, including the
+// non-circular corner profiles. Share the same coordinates with Canvas.
+const padFace=[[-79.54785,22.42685],[-79.53154,21.71667],[-79.44452,21.02868],[-79.28136,20.35734],[-79.03119,19.72484],[-78.68311,19.14227],[-78.24803,18.62074],[-77.73136,18.18797],[-77.14943,17.84398],[-76.51311,17.58876],[-75.84416,17.42786],[-75.15346,17.34463],[-74.44644,17.32244],[0.00272,17.32244],[74.44644,17.32244],[75.15346,17.34463],[75.84416,17.42786],[76.51311,17.58876],[77.14943,17.84398],[77.73136,18.18797],[78.24803,18.62074],[78.68311,19.14227],[79.03119,19.72484],[79.28136,20.35734],[79.44452,21.02868],[79.53154,21.71667],[79.54785,22.42685],[79.54785,111.71513],[79.53154,112.42531],[79.44452,113.11884],[79.28136,113.78463],[79.03119,114.41714],[78.68311,115.00525],[78.24803,115.52124],[77.73136,115.95956],[77.14943,116.30355],[76.51311,116.55322],[75.84416,116.71967],[75.15346,116.80289],[74.44644,116.81954],[0.00272,116.81954],[-74.44644,116.81954],[-75.15346,116.80289],[-75.84416,116.71967],[-76.51311,116.55322],[-77.14943,116.30355],[-77.73136,115.95956],[-78.24803,115.52124],[-78.68311,115.00525],[-79.03119,114.41714],[-79.28136,113.78463],[-79.44452,113.11884],[-79.53154,112.42531],[-79.54785,111.71513]].map(([x,z])=>[x,3.63708,z])
+const keyFootprints=[[-136.54,-97.12,26.21,16.0],[-107.74,-97.12,16.4,16.0],[-88.75,-97.12,16.4,16.0],[-69.76,-97.12,16.4,16.0],[-50.77,-97.12,16.4,16.0],[-31.78,-97.12,16.4,16.0],[-12.79,-97.12,16.4,16.0],[6.2,-97.12,16.4,16.0],[25.19,-97.12,16.4,16.0],[44.18,-97.12,16.4,16.0],[63.17,-97.12,16.4,16.0],[82.16,-97.12,16.4,16.0],[101.15,-97.12,16.4,16.0],[120.14,-97.12,16.4,16.0],[-136.54,-78.64,16.4,16.0],[-117.55,-78.64,16.4,16.0],[-98.56,-78.64,16.4,16.0],[-79.57,-78.64,16.4,16.0],[-60.58,-78.64,16.4,16.0],[-41.59,-78.64,16.4,16.0],[-22.6,-78.64,16.4,16.0],[-3.61,-78.64,16.4,16.0],[15.38,-78.64,16.4,16.0],[34.37,-78.64,16.4,16.0],[53.36,-78.64,16.4,16.0],[72.35,-78.64,16.4,16.0],[91.34,-78.64,16.4,16.0],[110.33,-78.64,26.21,16.0],[-136.54,-60.14,26.21,16.0],[-107.74,-60.14,16.4,16.0],[-88.75,-60.14,16.4,16.0],[-69.76,-60.14,16.4,16.0],[-50.77,-60.14,16.4,16.0],[-31.78,-60.14,16.4,16.0],[-12.79,-60.14,16.4,16.0],[6.2,-60.14,16.4,16.0],[25.19,-60.14,16.4,16.0],[44.18,-60.14,16.4,16.0],[63.17,-60.14,16.4,16.0],[82.16,-60.14,16.4,16.0],[101.16,-60.14,16.4,16.0],[120.14,-60.14,16.4,16.0],[-136.54,-41.66,31.0,16.0],[-103.29,-41.66,16.4,16.0],[-84.3,-41.66,16.4,16.0],[-65.31,-41.66,16.4,16.0],[-46.32,-41.66,16.4,16.0],[-27.33,-41.66,16.4,16.0],[-8.34,-41.66,16.4,16.0],[10.65,-41.66,16.4,16.0],[29.64,-41.66,16.4,16.0],[48.63,-41.66,16.4,16.0],[67.62,-41.66,16.4,16.0],[86.61,-41.66,16.4,16.0],[105.54,-41.66,31.0,16.0],[-136.54,-23.17,40.2,16.0],[-93.86,-23.17,16.4,16.0],[-74.87,-23.17,16.4,16.0],[-55.88,-23.17,16.4,16.0],[-36.89,-23.17,16.4,16.0],[-17.9,-23.17,16.4,16.0],[1.09,-23.17,16.4,16.0],[20.08,-23.17,16.4,16.0],[39.07,-23.17,16.4,16.0],[58.06,-23.17,16.4,16.0],[77.05,-23.17,16.4,16.0],[96.04,-23.17,40.5,16.0],[-136.54,-4.68,16.4,16.0],[-117.55,-4.68,16.4,16.0],[-98.56,-4.68,16.4,16.0],[-79.57,-4.68,21.3,16.0],[-55.92,-4.68,92.46,16.0],[39.04,-4.68,21.54,16.0],[63.17,-4.68,16.4,16.0],[101.15,-4.68,16.4,7.75],[82.16,3.52,16.4,7.8],[101.15,3.56,16.4,7.75],[120.14,3.52,16.4,7.8]]
+function rimPoints(x0,z0,x1,z1,r,y,n=6){
+ const points=[]
+ for(const [q,x,z] of [[0,x1-r,z1-r],[1,x0+r,z1-r],[2,x0+r,z0+r],[3,x1-r,z0+r]]){
+   for(let i=0;i<=n;i++){
+     const angle=(q+i/n)*Math.PI*.5
+     points.push([x+r*Math.cos(angle),y,z+r*Math.sin(angle)])
+   }
+ }
+ return points
+}
+// Compact starter geometry uses the same shader, view matrix, key atlas
+// and desk pass. Upload the full mesh into the same pair of GPU buffers.
+function starterBody(){
+ const points=[],tri=[]
+ function face(loop,material,normal=[0,1,-.08],lid=0){
+   const base=points.length/10
+   for(const [x,y,z] of loop){
+     let u=x*.00366082-z*.00000313+.499803,v=z*.00921589-x*.00000175+.895249
+     if(material===9){u=(Math.abs(x)-140.885)/35.448;v=(z+96.19)/106.67}
+     points.push(x,y,z,...normal,material,lid,u,v)
+   }
+   for(let i=1;i+1<loop.length;i++)tri.push(base,base+i,base+i+1)
+ }
+ function walls(a,b,material,normal){
+   for(let i=0;i<a.length;i++){
+     const j=(i+1)%a.length
+     const dx=a[j][0]-a[i][0],dz=a[j][2]-a[i][2],length=Math.hypot(dx,dz)||1
+     face([a[i],a[j],b[j],b[i]],material,normal||[dz/length,0,dx/length])
+   }
+ }
+ const top=rimPoints(-177.568,-122,177.568,121.918,14.03,3.737,12)
+ const lip=rimPoints(-177.747,-122.1,177.747,122.1,14.21,3.16,12)
+ const belt=rimPoints(-177.7,-122,177.7,122,14.21,-1.94,12)
+ const bevel=rimPoints(-176.1,-120,176.1,120.7,14,-6.32,12)
+ const bottom=rimPoints(-169.1,-113,169.1,113,12,-8.5,12)
+ face(top,23)
+ walls(top,lip,23,[0,.64,-.76]);walls(lip,belt,23);walls(belt,bevel,0,[0,-.37,-.93]);walls(bevel,bottom,0,[0,-.8,-.6])
+ face([[-27.26,3.74,119.55],[27.26,3.74,119.55],[26.4,1.3,122.13],[25,.02,122.14],[-25,.02,122.14],[-26.4,1.3,122.13]],0,[0,.5,-.87])
+ face(rimPoints(-141,-114,141,-108,.8,4.14),1)
+ face(rimPoints(-141,-117,141,14.75,4,1.45),1)
+ for(const x of [-176.333,140.885])face(rimPoints(x,-96.19,x+35.448,10.481,.12,3.79,1),9)
+ for(const key of keyFootprints){
+   const [x,z,w,h]=key
+   const rim=rimPoints(x,z,x+w,z+h,1.62,3.13,2)
+   const cap=rimPoints(x+.31,z+.31,x+w-.31,z+h-.31,1.31,3.61,2)
+   walls(cap,rim,4,[0,.72,-.69]);face(cap,3)
+ }
+ const glass=padFace
+ face(glass,14)
+ const groove=glass.map(([x,y,z])=>[x*1.005,3.15,67.071+(z-67.071)*1.008])
+ walls(glass,groove,15)
+ face(groove,15)
+ face(rimPoints(-178.21,-2.69,178.21,241.506,10.7,6.94,10),0,[0,0,1],1)
+ face(rimPoints(-177.926,-2.01,177.926,240.823,10.4,5.46,10),17,[0,0,1],1)
+ face(rimPoints(-173.919,10.137,173.919,236.829,7.23,5.106,10),22,[0,0,1],1)
+ return {points:new Float32Array(points),tri:new Uint16Array(tri)}
+}
 function fallbackDesk(box,at){
+ // Last resort for devices without WebGL2. Perform the very same homogeneous
+ // projection as mbVertex, including the tilt and depth of each base part.
  const canvas=el('standbyBook'),g=canvas.getContext('2d',{alpha:false})
- const w=innerWidth,h=innerHeight,dpr=Math.min(1.8,devicePixelRatio)
+ const w=innerWidth,h=innerHeight,dpr=Math.min(2.35,devicePixelRatio)
  const W=Math.round(w*dpr),H=Math.round(h*dpr)
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
- g.setTransform(dpr,0,0,dpr,0,0)
  const {x,y,w:a,h:b}=box
- const grad=g.createRadialGradient(w*.5,y+b,1,w*.5,y+b,w*.71)
- grad.addColorStop(0,'#433346');grad.addColorStop(.56,'#171321');grad.addColorStop(1,'#060509')
- g.fillStyle=grad;g.fillRect(0,0,w,h)
- rectPaint(g,x-a*.012,y-a*.012,a*1.024,b+a*.038,a*.029,'#090910','#767181',1)
- const finish=g.createLinearGradient(x,y+b,x+a,y+b)
- finish.addColorStop(0,'#a1a0b5');finish.addColorStop(.45,'#6b697c');finish.addColorStop(1,'#908894')
- const top=y+b+a*.021
- g.save();g.translate(x,top);g.scale(a,a)
- g.beginPath();g.moveTo(-.012,0);g.lineTo(1.012,0);g.lineTo(1.086,.148);g.quadraticCurveTo(1.089,.161,1.058,.163);g.lineTo(-.058,.163);g.quadraticCurveTo(-.089,.16,-.086,.148);g.closePath()
- g.fillStyle=finish;g.shadowColor='#01010b';g.shadowBlur=15;g.shadowOffsetY=7;g.fill();g.shadowBlur=g.shadowOffsetY=0
- for(let j=0;j<6;j++){
-  const span=.81+.012*j
-  for(let k=0;k<15;k++)rectPaint(g,.5-span/2+span*k/15,.008+j*.013,span/15-.004,.011,.002,'#242334')
+ const c=Math.cos(.18),s=Math.sin(.18)
+ const project=([X,Y,Z])=>{
+   const dy=Y-.160561,dz=Z+119.405761
+   const k=a*1520/(346.9421*(1520-(s*dy+c*dz-5.10569)))
+   return [x+a*.5+X*k,y+b*.5-(c*dy-s*dz-111.17)*k]
  }
- rectPaint(g,.255,.089,.49,.07,.004,'#575769','#342f40',.0012);g.restore()
- bezel(g,x,y,a,b,a*.013,()=>g.drawImage(surfaceUI,353/1720*surfaceUI.width,20/920*surfaceUI.height,1014/1720*surfaceUI.width,596/920*surfaceUI.height,x,y,a,b))
+ function surface(shape,fill,edge,stroke=1){
+   const vertices=shape.map(project)
+   g.beginPath();g.moveTo(...vertices[0])
+   for(const v of vertices.slice(1))g.lineTo(...v)
+   g.closePath();g.fillStyle=fill;g.fill()
+   if(edge){g.strokeStyle=edge;g.lineWidth=stroke;g.stroke()}
+ }
+ g.setTransform(dpr,0,0,dpr,0,0)
+ const grad=g.createRadialGradient(w*.5,y+b,1,w*.5,y+b,w*.64)
+ grad.addColorStop(0,'#423345');grad.addColorStop(.54,'#171923');grad.addColorStop(1,'#060509')
+ g.fillStyle=grad;g.fillRect(0,0,w,h)
+ const finish=g.createLinearGradient(x,y+b,x+a,y+b)
+ finish.addColorStop(0,'#74768b');finish.addColorStop(.48,'#474656');finish.addColorStop(1,'#827887')
+ g.shadowColor='#000';g.shadowBlur=a*.031;g.shadowOffsetY=a*.019
+ surface(rimPoints(-176,-119,176,120.7,14,-6.32),'#34333a')
+ g.shadowBlur=g.shadowOffsetY=0
+ surface(rimPoints(-177.7,-122,177.7,122,14,-1.94),'#434249')
+ surface(rimPoints(-177.568,-122,177.568,121.918,14,3.737),finish,'#9999ae',a*.0012)
+ surface(rimPoints(-140,-118,140,14.56,4,1.45),'#10101b')
+ for(const left of [-176.333,140.885])surface(rimPoints(left,-96.19,left+35.448,10.481,.12,3.737,1),'#3f4051')
+ for(const [left,z,width,depth] of keyFootprints)surface(rimPoints(left,z,left+width,z+depth,1.6,3.61,2),'#20202d','#494654',a*.00068)
+ const glass=g.createLinearGradient(x+a*.25,0,x+a*.75,0)
+ glass.addColorStop(0,'#57586c');glass.addColorStop(.55,'#4c4955');glass.addColorStop(1,'#595664')
+ surface(padFace,glass,'#302f3a',a*.0017)
+ surface([[-27,3.74,119.57],[27,3.74,119.57],[25,.02,122.14],[-25,.02,122.14]],'#818194')
+ rectPaint(g,x-a*.0126,y-a*.0123,a*1.0252,a*.632,a*.029,'#090910','#62616e',a*.0013)
+ bezel(g,x,y,a,b,a*.016,()=>g.drawImage(surfaceUI,353/1720*surfaceUI.width,20/920*surfaceUI.height,1014/1720*surfaceUI.width,596/920*surfaceUI.height,x,y,a,b))
 }
 
 const machine=el('device3d'),mist=el('skyFill'),blueHour=mist.getContext('2d',{alpha:false})
@@ -2146,7 +2249,13 @@ void main(){
    vec3 bounce=screenAt(vec2(.5+l.x/.4,.62),6.);
    float gain=(1.-z*.64)*(.23+.77*top);
    float lit=0.;
-   if(material==0){
+   if(material==23){
+     if(l.z>.11957&&l.y>.00002&&abs(l.x)<.0247+.0025*smoothstep(.00002,.003737,l.y))discard;
+     vec2 d=abs(l.xz-vec2(0.,.067071))-vec2(.074443,.044644);
+     vec2 k=abs(l.xz-vec2(0.,-.0432))-vec2(.1345,.0515);
+     if(length(max(d,0.))<.005105||length(max(k,0.))<.004)discard;
+   }
+   if(material==0||material==23){
      color*=.84+.16*top;
      color+=.13*gauss(abs(x)-.99,.012);
      color+=pearl*(.17*gauss(N.y-.60,.28)+.09*gauss(N.z-.92,.045));
@@ -2178,18 +2287,33 @@ void main(){
  pixel=vec4(color,1.);
 }`
 function makeComputer(gl,shader=linkGPU(gl,mbVertex,mbFragment)){
- const raw=laptopBytes
- const [vertices,indices]=new Uint32Array(raw,0,2)
- const geom=gl.createVertexArray();gl.bindVertexArray(geom)
- gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(raw,32,vertices*16),gl.STATIC_DRAW)
- gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(raw,32+vertices*16,indices),gl.STATIC_DRAW)
- for(const [index,size,type,normalized,offset] of [[0,3,gl.UNSIGNED_SHORT,true,0],[1,3,gl.BYTE,true,6],[2,2,gl.UNSIGNED_BYTE,false,9],[3,2,gl.HALF_FLOAT,false,12]]){
-  gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,size,type,normalized,16,offset)
- }
+ const geom=gl.createVertexArray(),data=gl.createBuffer(),elements=gl.createBuffer()
  const u=Object.fromEntries('minimum extent frame view stage resolution elapsed deskUI lettering'.split(' ').map(name=>[name,gl.getUniformLocation(shader,name)]))
- gl.useProgram(shader)
- gl.uniform3fv(u.minimum,new Float32Array(raw,8,3))
- gl.uniform3fv(u.extent,new Float32Array(raw,20,3))
+ let full=false,indices=0
+ function upload(raw){
+   gl.bindVertexArray(geom);gl.useProgram(shader)
+   gl.bindBuffer(gl.ARRAY_BUFFER,data);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements)
+   if(raw){
+     const vertices=new Uint32Array(raw,0,2)
+     indices=vertices[1];full=true
+     gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(raw,32,vertices[0]*16),gl.STATIC_DRAW)
+     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(raw,32+vertices[0]*16,indices),gl.STATIC_DRAW)
+     for(const [index,size,type,normalized,offset] of [[0,3,gl.UNSIGNED_SHORT,true,0],[1,3,gl.BYTE,true,6],[2,2,gl.UNSIGNED_BYTE,false,9],[3,2,gl.HALF_FLOAT,false,12]]){
+       gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,size,type,normalized,16,offset)
+     }
+     gl.uniform3fv(u.minimum,new Float32Array(raw,8,3));gl.uniform3fv(u.extent,new Float32Array(raw,20,3))
+   }else{
+     const {points,tri}=starterBody()
+     indices=tri.length
+     gl.bufferData(gl.ARRAY_BUFFER,points,gl.STATIC_DRAW);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,tri,gl.STATIC_DRAW)
+     for(const [index,size,offset]of [[0,3,0],[1,3,12],[2,2,24],[3,2,32]]){
+       gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,size,gl.FLOAT,false,40,offset)
+     }
+     gl.uniform3f(u.minimum,0,0,0);gl.uniform3f(u.extent,.001,.001,.001)
+   }
+ }
+ upload(laptopBytes)
+
  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
  const legend=studioBoot.assets.keys
  if(legend.complete&&legend.naturalWidth)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,legend)
@@ -2209,6 +2333,7 @@ function makeComputer(gl,shader=linkGPU(gl,mbVertex,mbFragment)){
  if(af)gl.texParameterf(gl.TEXTURE_2D,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
  gl.bindVertexArray(null)
  return (view,frame,sec)=>{
+  if(!full&&laptopBytes)upload(laptopBytes)
   gl.useProgram(shader);gl.bindVertexArray(geom)
   gl.uniform1i(u.stage,view?1:0);gl.uniform1i(u.deskUI,view?1:0)
   gl.uniform2f(u.resolution,gl.drawingBufferWidth,gl.drawingBufferHeight)
@@ -2221,7 +2346,7 @@ function makeComputer(gl,shader=linkGPU(gl,mbVertex,mbFragment)){
 }
 let deskBuild,deskPending=false
 function prepareDesk(){
- if(!laptopBytes||deviceDraw||deviceUnavailable||deskPending||document.hidden||t>=launchTime)return
+ if(deviceDraw||deviceUnavailable||deskPending||document.hidden||t>=launchTime)return
  deskPending=true
  idleSlice(ready=>{
    deskPending=false
@@ -4756,11 +4881,12 @@ async function loadStudioFaces(){
  samplePage=-1;lastSample=-1;previousResult=-1;lastFrame=-1
  invalidate()
 }
+requestNotebook()
 studioBoot.start(()=>{
  loadStudioFaces()
  for(const img of document.querySelectorAll('[data-logo]'))img.src=markSource.src
  replaceLogo()
- requestNotebook()
+ prepareDesk()
  setLanguage(selectedLanguage)
  sizeStory()
  addEventListener('hashchange',openScene)
