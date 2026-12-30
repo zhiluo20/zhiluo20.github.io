@@ -1004,3 +1004,45 @@ html:lang(en) .projectActions a{white-space:nowrap}
 
 /* Story gesture area */
 #studioStory:not([inert]){touch-action:pan-x pinch-zoom}
+
+#screenBay #dockArt,#scrub,#venue,#venueLayer{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#scrub[hidden],#dockArt:not([src]),#venueLayer:not([src]){display:none}
+#screenBay #dockArt{opacity:0;z-index:-1}
+#screenBay #reelPoster{z-index:-2}
+#screenBay{isolation:isolate}
+#venue,#screenBay.roomMedia #scrub,#screenBay.roomMedia video{inset:auto;left:50%;top:50%;width:var(--rig-width);height:var(--rig-height);transform:translate(-50%,-50%)}
+#venue{opacity:0;overflow:hidden}
+#venueLayer{object-fit:fill}
+#projection{position:absolute;z-index:3;width:1600px;height:900px;left:0;top:0;transform-origin:0 0;pointer-events:none;opacity:0;background:#21142c;overflow:hidden}
+#projection canvas{width:100%;height:100%;position:absolute;inset:0}
+#peekMask{position:absolute;inset:0;opacity:0;z-index:6;pointer-events:none}
+#avatar{position:absolute;top:0;left:0;transform-origin:50% 50%;width:208px;height:208px;pointer-events:none}
+#intro{z-index:4}
+#wallFilm{position:fixed;pointer-events:none;left:50%;top:50%;width:1px;height:1px;opacity:.01;z-index:-1}
+#sampleDeck .skyPlane,#studioStory .skyPlane{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+#studioStory .skyPlane{z-index:-2}
+#sampleDeck .skyPlane{transform-origin:50% 0;transform:scale(calc(1 + var(--night) * .57))}
+#storyRiver{display:none}
+#sampleStage{z-index:1}
+#sampleDeck:after{z-index:2}
+@media(prefers-reduced-motion:reduce){#sampleDeck .skyPlane{transform:none}}
+@media(max-aspect-ratio:78/100){
+ #reel #screenBay{width:98vw}
+ #reel[data-clip="0"] #reelCaption,#reel[data-clip="2"] #reelCaption{bottom:calc(50% + 38vw)}
+}
+@media(pointer:coarse){
+ #crystalField{filter:none!important}
+ .floatPlot:before{filter:none}
+}
+
+#crystalField,#plotGallery.docking #crystalField{filter:none}
+.floatPlot:before{filter:none}
+#plotWall{margin:0;transform:translate3d(0,var(--drift,0px),0)}
+#gallery:not([data-sleep]):before,#plotGallery:not([data-sleep]):before,#plotGallery:not([data-sleep]):after{will-change:opacity}
+#gallery:not([data-sleep]) #tiles button:not([hidden]){contain:layout paint;will-change:transform,opacity}
+#gallery:not([data-sleep]) #tiles button:not([hidden]):before{will-change:opacity}
+
+#mosaicScreen{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#gallery.unified #mosaicScreen{display:block}
+#gallery.unified #tiles button{background:none}
+#gallery.unified #tiles button::before,#gallery.unified #tiles button canvas{display:none}

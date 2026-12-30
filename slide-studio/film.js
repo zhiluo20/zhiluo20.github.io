@@ -11,16 +11,16 @@ function frames(t,keys){
  }
  return a.slice(1)
 }
-function show(obj,f){
+function show(obj,f,passive=false){
  const value=String(clamp(f))
  if(obj.style.opacity!==value)obj.style.opacity=value
  if(obj.tagName==='SECTION'||obj.id==='intro'||obj.id==='ambient'){
   if((value==='0')!==obj.hasAttribute('data-sleep'))obj.toggleAttribute('data-sleep',value==='0')
  }
  if(obj.tagName==='SECTION'){
-  const events=f>.7?'auto':'none'
+  const events=!passive&&f>.7?'auto':'none'
   if(obj.style.pointerEvents!==events)obj.style.pointerEvents=events
-  if(obj.inert!==(f<.7))obj.inert=f<.7
+  if(obj.inert!==(passive||f<.7))obj.inert=passive||f<.7
  }
 }
 // Follow the browser until the visitor picks a language for this site.
@@ -107,148 +107,391 @@ const cuts=[
  ['presenter',14.6,18,20.2,'演讲者视角','Presenter view','查看讲稿、语音识别和 AI 复盘示例。','Follow the notes, live transcription and a sample AI review.']
 ]
 const reel=el('reel'),screenBay=el('screenBay'),still=el('reelPoster'),playScene=el('playScene')
-const videoSize=innerWidth<=840||navigator.connection?.saveData?'m':'d'
-const players=new Map()
-let cutIndex=-1,cutLang='',reelFrame=null,previewTimer=0,lastPosition=-1
-function reelTime(index,at){
- const [key,a,b,duration]=cuts[index]
- return clamp((at-a)/(b-a))*duration
+// The clips below are controlled outputs of our exporter: one AVC track,
+// constant 60 Hz, no B pictures, fast start, one contiguous media block.
+// Decode only the requested keyframe interval, cache its neighbours, and
+// present at most one picture per screen refresh. No playback while idle.
+const renderRate=60
+const economical=matchMedia('(max-width: 840px), (pointer: coarse)').matches||navigator.connection?.saveData
+const formatTier=economical?'m':'d'
+const trackKeys=['ask','type','compose',null,'walk','notes']
+const canDecode=typeof VideoDecoder==='function'&&typeof EncodedVideoChunk==='function'&&isSecureContext&&location.protocol!=='file:'
+const mediaBase='media/motion/'
+const fileFor=k=>mediaBase+trackKeys[k]+'-'+formatTier+'.mp4'
+const sceneFrames=el('scrub')
+const display=sceneFrames.getContext('2d',{alpha:false,desynchronized:true})
+const memory=new Map()
+let viewing=null,lastPainted=-1,waitingPaint=0
+function readClip(bytes){
+ const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+ const u32=i=>data.getUint32(i)
+ function box(code){
+  const tag=Array.from(code,c=>c.charCodeAt(0))
+  for(let p=4;p<Math.min(bytes.length-4,16384);p++){
+   if(bytes[p]===tag[0]&&bytes[p+1]===tag[1]&&bytes[p+2]===tag[2]&&bytes[p+3]===tag[3])return p
+  }
+  throw Error('Missing video index')
+ }
+ const sizes=box('stsz'),table=box('stco'),keys=box('stss'),avc=box('avcC')
+ const count=u32(sizes+12),offsets=new Uint32Array(count+1)
+ offsets[0]=u32(table+12)
+ for(let i=0;i<count;i++)offsets[i+1]=offsets[i]+u32(sizes+16+4*i)
+ const group=u32(keys+16)-u32(keys+12)
+ if(count>2100||group!==15||offsets[count]!==bytes.length)throw Error('Unexpected demo format')
+ const desc=bytes.slice(avc+4,avc-4+u32(avc-4))
+ const codec='avc1.'+Array.from(desc.slice(1,4),n=>n.toString(16).padStart(2,'0')).join('')
+ return {count,offsets,group,config:{codec,description:desc,optimizeForLatency:true}}
 }
-function cutAt(at){return cuts.findIndex(c=>at>=c[1]&&at<c[2])}
-function reelRate(at){
- const shot=cuts[cutAt(at)]
- return shot?(shot[2]-shot[1])/shot[3]:1
+function requestDisplay(){
+ if(waitingPaint||!viewing||document.hidden)return
+ waitingPaint=requestAnimationFrame(()=>{
+  waitingPaint=0
+  const s=viewing
+  if(!s||document.hidden||s.fallback)return
+  const frame=s.decoded.get(s.wanted)
+  if(!frame||lastPainted===s.wanted)return
+  try{
+   if(sceneFrames.width!==frame.displayWidth||sceneFrames.height!==frame.displayHeight){
+    sceneFrames.width=frame.displayWidth;sceneFrames.height=frame.displayHeight
+   }
+   display.drawImage(frame,0,0)
+   sceneFrames.hidden=false;lastPainted=s.wanted
+   playScene.hidden=true
+  }catch{nativeTrack(s)}
+ })
 }
-function clipURL(i){return 'media/tour/'+cuts[i][0]+'-'+videoSize+'.mp4'}
-function updateRetry(s,visible){
- if(s!==reelFrame)return
- playScene.hidden=!visible
- playScene.lastElementChild.textContent=english?'Play demo':'播放演示'
+function clearFrames(s){
+ if(!s)return
+ if(s.decoder&&s.decoder.state!=='closed')s.decoder.close()
+ s.decoder=null;s.busy=false;s.grouped.clear()
+ for(const f of s.decoded.values())f.close()
+ s.decoded.clear()
 }
-function revealMovie(s){
- if(s!==reelFrame||s.v.seeking||s.v.readyState<2)return
- s.v.classList.add('ready')
- if(!s.blocked)updateRetry(s,false)
+function selectGroup(s){
+ if(s!==viewing||!s.index||s.busy||s.fallback||document.hidden)return
+ const {count,offsets,group,config}=s.index
+ const core=Math.floor(s.wanted/group)
+ const limit=Math.floor((count-1)/group)
+ let g=core
+ if(s.grouped.has(core)){
+  g+=s.sign
+  if(g<0||g>limit||s.grouped.has(g))return
+ }
+ for(const prior of s.grouped){
+  if(prior===core||prior===g)continue
+  for(let j=prior*group;j<(prior+1)*group;j++){s.decoded.get(j)?.close();s.decoded.delete(j)}
+  s.grouped.delete(prior)
+ }
+ try{
+  if(!s.decoder){
+   const pipeline=new VideoDecoder({
+    output(frame){
+     if(viewing!==s||s.decoder!==pipeline){frame.close();return}
+     const id=Math.round(frame.timestamp*renderRate/1e6)
+     s.decoded.get(id)?.close()
+     s.decoded.set(id,frame)
+     if(id===s.wanted)requestDisplay()
+    },
+    error(){if(s.decoder===pipeline)nativeTrack(s)}
+   })
+   s.decoder=pipeline
+   pipeline.configure(config)
+  }
+  const pipeline=s.decoder
+  s.busy=true
+  const first=g*group,stop=Math.min(count,first+group)
+  for(let i=first;i<stop;i++){
+   pipeline.decode(new EncodedVideoChunk({type:i===first?'key':'delta',timestamp:Math.round(i*1e6/renderRate),duration:16667,data:s.bytes.subarray(offsets[i],offsets[i+1])}))
+  }
+  pipeline.flush().then(()=>{
+   if(s.decoder!==pipeline)return
+   s.busy=false;s.grouped.add(g)
+   requestDisplay()
+   if(s===viewing)selectGroup(s)
+  },()=>{if(s.decoder===pipeline)nativeTrack(s)})
+ }catch{nativeTrack(s)}
 }
-function runMovie(s){
- if(!s||s!==reelFrame||document.hidden||!s.v.paused||s.starting||s.blocked||t>=featureAt)return
- s.starting=true
- s.v.muted=true
- const p=s.v.play()
- if(p)p.catch(err=>{
-  if(s!==reelFrame||err.name==='AbortError')return
-  s.blocked=true;updateRetry(s,true)
- }).finally(()=>{s.starting=false})
- else s.starting=false
-}
-function makePlayer(i){
- if(players.has(i))return players.get(i)
+function nativeTrack(s){
+ clearFrames(s)
+ s.fallback=true
+ if(s!==viewing||s.video)return
  const v=document.createElement('video')
- v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','')
- v.setAttribute('muted','');v.muted=true;v.defaultMuted=true
- v.preload='metadata';v.hidden=true
- v.disablePictureInPicture=true;v.disableRemotePlayback=true
+ v.muted=true;v.defaultMuted=true;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true
+ v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('muted','')
+ v.setAttribute('aria-label',el('reelTitle').textContent)
  v.setAttribute('controlslist','nodownload noremoteplayback')
- const s={i,v,blocked:false,starting:false,wanted:0,ready:false}
- const seek=()=>{
-  if(s!==reelFrame||!Number.isFinite(v.duration)||v.seeking||v.error)return
-  const target=Math.min(s.wanted,v.duration-.065)
-  if(Math.abs(v.currentTime-target)>.085){v.currentTime=target;return}
-  revealMovie(s)
+ s.video=v
+ if(s.bytes)s.object=URL.createObjectURL(new Blob([s.bytes],{type:'video/mp4'}))
+ v.src=s.object||fileFor(s.i)
+ screenBay.insertBefore(v,playScene)
+ v.onloadedmetadata=()=>alignNative(s)
+ v.oncanplay=v.onseeked=()=>{
+  if(viewing!==s||v.seeking||v.readyState<2)return
+  sceneFrames.hidden=true;v.classList.add('ready')
+  if(!s.blocked)playScene.hidden=true
+  if(!auto&&Math.abs(v.currentTime-s.seconds)>.025)alignNative(s)
  }
- s.seek=seek
- v.onloadedmetadata=seek
- v.onloadeddata=()=>{if(s===reelFrame){revealMovie(s);invalidate()}}
- v.oncanplay=()=>{if(s===reelFrame){revealMovie(s);if(auto)runMovie(s)}}
- v.onplaying=()=>{s.blocked=false;revealMovie(s)}
- v.onseeked=()=>{if(s===reelFrame){if(!auto&&v.paused&&Math.abs(v.currentTime-s.wanted)>.14)seek();else revealMovie(s)}}
- v.onerror=()=>{if(s===reelFrame){s.blocked=true;updateRetry(s,true)}}
- v.ontimeupdate=()=>{
-  if(i===cuts.length-1&&v.currentTime>=cuts[i][3]&&!v.paused){v.pause();if(!auto&&s===reelFrame)updateRetry(s,true)}
+ v.onerror=()=>{if(viewing===s)playScene.hidden=false}
+ v.load()
+}
+function alignNative(s){
+ const v=s.video
+ if(!v||v.readyState<1||v.error||v.seeking||viewing!==s)return
+ const sec=Math.min(s.seconds,v.duration-.02)
+ if(auto&&!document.hidden&&!s.blocked&&t<featureAt){
+  if(Math.abs(v.currentTime-sec)>.48&&v.readyState>=2)v.currentTime=sec
+  if(v.paused&&!s.playing){
+   s.playing=true
+   v.play().catch(e=>{if(e.name!=='AbortError'&&viewing===s){s.blocked=true;playScene.hidden=false}}).finally(()=>{s.playing=false})
+  }
+ }else{
+  if(!v.paused)v.pause()
+  // Wait for each in-flight seek. Coalesce wheel events to the newest frame.
+  if(Math.abs(v.currentTime-sec)>1/120)v.currentTime=sec
  }
- v.onended=()=>{if(!auto&&s===reelFrame)updateRetry(s,true)}
- v.onwaiting=()=>{clearTimeout(s.waitTimer);s.waitTimer=setTimeout(()=>{if(s===reelFrame&&v.readyState<2)updateRetry(s,true)},3000)}
- v.src=clipURL(i)
- screenBay.insertBefore(v,playScene);players.set(i,s)
+}
+function prepareTrack(i){
+ if(trackKeys[i]==null)return null
+ if(memory.has(i))return memory.get(i)
+ const s={i,abort:new AbortController(),decoded:new Map(),grouped:new Set(),wanted:0,seconds:0,sign:1,fallback:!canDecode}
+ memory.set(i,s)
+ if(canDecode)fetch(fileFor(i),{signal:s.abort.signal}).then(r=>{
+  if(!r.ok)throw Error('Demo not ready')
+  return r.arrayBuffer()
+ }).then(a=>{
+  if(s.abort.signal.aborted)return
+  s.bytes=new Uint8Array(a);s.index=readClip(s.bytes)
+  if(s===viewing)goFrame(s,s.seconds)
+ }).catch(()=>{if(!s.abort.signal.aborted)nativeTrack(s)})
  return s
 }
-function discardPlayer(s){
- clearTimeout(s.waitTimer);s.v.pause();s.v.onwaiting=s.v.onloadeddata=s.v.onloadedmetadata=s.v.onplaying=s.v.oncanplay=s.v.onseeked=s.v.onended=s.v.onerror=null
- s.v.removeAttribute('src');s.v.load();s.v.remove()
- players.delete(s.i)
+function goFrame(s,seconds){
+ s.seconds=seconds
+ if(s.fallback){nativeTrack(s);alignNative(s);return}
+ if(!s.index)return
+ const target=Math.min(s.index.count-1,Math.max(0,Math.round(seconds*renderRate)))
+ if(target!==s.wanted)s.sign=target>s.wanted?1:-1
+ s.wanted=target
+ if(s.decoded.has(target))requestDisplay()
+ selectGroup(s)
 }
-function releaseReel(){
- clearTimeout(previewTimer)
- if(reelFrame){reelFrame.v.pause();reelFrame.v.hidden=true}
- reelFrame=null;cutIndex=-1;lastPosition=-1;cutLang=''
- for(const s of players.values())discardPlayer(s)
- playScene.hidden=true;reel.style.opacity='0';reel.inert=true
+function detach(s){
+ clearFrames(s)
+ if(s.video){
+  s.video.pause();s.video.removeAttribute('src');s.video.load();s.video.remove();s.video=null
+ }
+ if(s.object){URL.revokeObjectURL(s.object);s.object=null}
+}
+function selectTrack(i,seconds){
+ if(viewing?.i!==i){
+  if(viewing)detach(viewing)
+  viewing=null
+  lastPainted=-1;sceneFrames.hidden=true;playScene.hidden=true
+  if(i>=0)viewing=prepareTrack(i)
+ }
+ if(viewing)goFrame(viewing,seconds)
+}
+function pruneTracks(indices){
+ for(const [i,s] of memory){
+  if(s===viewing||indices.includes(i))continue
+  s.abort.abort();detach(s);s.bytes=null;memory.delete(i)
+ }
 }
 function pauseReel(){
- clearTimeout(previewTimer)
- for(const s of players.values())s.v.pause()
+ if(viewing?.video)viewing.video.pause()
 }
 playScene.onclick=()=>{
- const s=reelFrame
- if(!s)return
- stop();s.blocked=false;updateRetry(s,false)
- if(s.v.error){s.v.src=clipURL(s.i);s.v.load()}
- if(s.v.ended||s.v.currentTime>=cuts[s.i][3]-.04){s.wanted=0;s.v.currentTime=0}
- runMovie(s)
+ if(!viewing?.video)return
+ const s=viewing
+ s.blocked=false
+ if(s.video.error)s.video.load()
+ if(!auto)toggle()
+ s.video.play().then(()=>{playScene.hidden=true}).catch(()=>{s.blocked=true;playScene.hidden=false})
 }
-let posterPreload=studioBoot.assets.computer
+
+const handoff=3.18,peekTime=2.16,launchTime=8.44,stageOpen=9.12
+const watch=[['studio',handoff,3.8,6.12],['agent',3.8,6,11.71],['build',6,launchTime,13.55],['stage',launchTime,11.9,38],['audience',11.9,14.6,19],['presenter',14.6,18,21.5]]
+const cutAt=pos=>pos<3.8?0:pos<6?1:pos<launchTime?2:pos<11.9?3:pos<14.6?4:5
+let cutIndex=-1,cutLang='',shotBounds=null
+function reelRate(pos){
+ if(pos<peekTime)return 1
+ if(pos<handoff)return (handoff-peekTime)/6.14
+ const i=cutAt(pos),[,a,b,duration]=watch[i]
+ if(i===3)return pos<stageOpen?(stageOpen-launchTime)/3.55:(11.9-stageOpen)/34.4
+ return (b-a)/duration
+}
+const stillPhoto=path=>{
+ const photo=new Image()
+ photo.decoding='async';photo.onload=invalidate
+ photo.src=mediaBase+path+'.webp'
+ return photo
+}
+let face=null,faceAtlas=null,dock=null,roomArt=[],finalPlate=null
+const assistant=el('avatar'),avatarInk=assistant.getContext('2d')
+const curtain=el('peekMask'),desktopDock=el('dockArt'),theatre=el('venue'),projection=el('projection')
+const cueLabel=el('reelCaption')
+const venueKeys=[6,15,24,35]
+const stageLayer=el('venueLayer')
+const titleArt=el('artwork')
+projection.appendChild(titleArt)
+function prelight(pos){
+ if(pos<3.8){
+   if(!face){face=stillPhoto('agent-face');dock=stillPhoto('docked')}
+   if(!faceAtlas&&(pos>.02||performance.now()-started>1100))faceAtlas=stillPhoto('face')
+ }
+ if(pos>=6&&pos<14.6&&!roomArt.length){
+  roomArt=venueKeys.map(n=>stillPhoto('venue-'+n))
+  finalPlate=stillPhoto('final')
+ }
+}
+function framing(i,iw,ih,at){
+ const ratio=iw/ih
+ const bayWidth=ratio<=1?.98*iw:Math.min(.96*iw,1.49*ih)
+ let aspect=43/23
+ if(ratio<.78){
+  aspect=mix(1.46,1.68,ramp(at,3.50,3.80))-.22*ramp(at,6.04,6.34)
+  aspect=mix(aspect,43/23,ramp(at,8.22,8.48))
+ }
+ const bayHeight=bayWidth/aspect
+ const ww=bayHeight*43/23
+ // Camera reference is the 3440×1840 crop of the 3840×2160 master.
+ const k=ww/860
+ const ox=(iw-ww)*.5,oy=(ih-bayHeight)*.5
+ const sw=ww*(3158/3440),sh=sw/1.7
+ const x=ox+176.5*k,y=oy+10*k,w=507.2*k,h=w/1.7
+ const start={left:x+536*w/2380,top:y+218*h/1400,width:1713*w/2380,height:964*h/1400}
+ const dest={left:iw*.5-sw*.5+380.8*sw/2380,top:ih*.5-sh*.5+144.025*sh/1400,width:1618.4*sw/2380,height:910.35*sh/1400}
+ return {sw,sh,ww,bayHeight,bayWidth,aspect,x,y,w,h,k,start,dest}
+}
+function flyAssistant(pos,box,now){
+ const u=(pos-peekTime)/(handoff-peekTime)*6.14
+ if(u<0||u>6.14){show(curtain,0);return}
+ let x,y,s,angle
+ if(u<1.94){
+  ;[x,y,s,angle]=frames(u,[[0,.885,.53,.128,-20],[.62,.96,.478,.144,12],[1.21,.966,.49,.15,6],[1.78,.97,.475,.148,-7],[1.94,.973,.458,.15,-8]])
+ }else if(u<4.74){
+  const a=(u-1.94)/2.8,f=a*a*(2-a),b=.045-f*Math.PI*1.33
+  x=.556+.417*Math.cos(b);y=.439+.458*Math.sin(b)
+  s=.15+.1*Math.sin(Math.PI*a)**2;angle=-9+Math.sin(a*6.3)*17
+ }else{
+  ;[x,y,s,angle]=frames(u,[[4.74,.329,.83,.145,-7],[4.99,.295,.958,.105,5],[5.24,.295,.88,.146,-3],[5.51,.295,.963,.067,0],[5.66,.295,.949,.074,0],[5.98,.295,.962,.058,0]])
+ }
+ if(u>1.78&&u<2.55)x+=.026*(u<2.09?ramp(u,1.78,2.09):1-ramp(u,2.09,2.55))
+ const crop=box.start.left+box.start.width
+ const visibility=ramp(u,.04,.44)*(1-ramp(u,5.7,6.12))
+ if(!visibility){show(curtain,0);return}
+ const useFrames=faceAtlas?.naturalWidth>0
+ const f=Math.min(143,u*24),idx=Math.floor(f),blend=f-idx
+ if(assistStamp!==f||!useFrames){
+   avatarInk.clearRect(0,0,208,208)
+   if(useFrames){
+    // Blend adjoining poses in premultiplied space, preserving the soft alpha.
+    const paint=(i,v)=>{
+     if(v<=0)return
+     avatarInk.globalAlpha=v;avatarInk.drawImage(faceAtlas,i%12*208,Math.floor(i/12)*208,208,208,0,0,208,208)
+    }
+    avatarInk.globalCompositeOperation='lighter';paint(idx,1-blend);paint(idx+1,blend)
+    avatarInk.globalAlpha=1;avatarInk.globalCompositeOperation='source-over'
+    assistStamp=f
+   }else if(face?.naturalWidth)avatarInk.drawImage(face,0,0)
+ }
+ const size=s*box.w*(reduce?1:1+.022*Math.sin(now*.0032))
+ const cx=box.x+x*box.w,cy=box.y+y*box.h
+ assistant.style.transform='translate3d('+cx+'px,'+cy+'px,0) translate(-50%,-50%) rotate('+angle+'deg) scale('+(size/208)+')'
+ curtain.style.clipPath=u<2.09?'inset(0 0 0 '+crop+'px)':'none'
+ show(curtain,visibility)
+}
+let assistStamp=-1,roomIndex=-1
+function paintStage(now,at,box){
+ const step=reduce?1:ramp(at,launchTime,stageOpen)
+ const elapsed=clamp((at-stageOpen)/(11.9-stageOpen))*37.98
+ const channel=elapsed<9.8?0:elapsed<19.3?1:elapsed<29.5?2:3
+ const art=roomArt[channel]?.naturalWidth?roomArt[channel]:roomArt.find(img=>img.naturalWidth)
+ if(art&&stageLayer.src!==art.src)stageLayer.src=art.src
+ const rigIn=ramp(step,.09,.89)
+ theatre.style.opacity=String(rigIn)
+ theatre.style.transform='translate(-50%,-50%) scale('+(.94+.06*step)+')'
+ const {start,dest}=box
+ const width=mix(start.width,dest.width,step)
+ const left=mix(start.left,dest.left,step),top=mix(start.top,dest.top,step)
+ projection.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+(width/1600)+')'
+ show(projection,1)
+ const progress=.04+.19*step+.77*ramp(elapsed,0,9.8)+ramp(elapsed,9.8,19.3)+ramp(elapsed,19.3,29.5)+ramp(elapsed,29.5,36.6)
+ const ok=riverAt(progress,now,projection)
+ const key=english+'-'+elapsed.toFixed(4)
+ if(!ok||roomIndex!==key){
+   resultArt.clearRect(0,0,1600,900)
+   if(!ok&&finalPlate?.naturalWidth)resultArt.drawImage(finalPlate,290*2,56*2,366*2,206*2,0,0,1600,900)
+   else for(let i=0;i<4;i++){
+    const edges=[9.8,19.3,29.5]
+    const alpha=(i===0?1:ramp(elapsed,edges[i-1]-.26,edges[i-1]+.26))*(i===3?1:1-ramp(elapsed,edges[i]-.26,edges[i]+.26))
+    if(alpha>0)resultTitle(resultArt,i,alpha)
+   }
+   roomIndex=key
+ }
+}
 function renderReel(at,now){
- if(at<1.62||at>=featureAt+3.7){
-  if(cutIndex!==-1||(at>=featureAt+3.7&&players.size))releaseReel()
-  if(!posterPreload&&at<1.62&&((now-started)>1800||at>.03)){
-   posterPreload=new Image();posterPreload.src='media/tour/studio.webp'
-  }
-  if(at>.45&&at<1.62&&!navigator.connection?.saveData)makePlayer(0)
+ prelight(at)
+ if(at<.04||at>=featureAt+3.7){
+  selectTrack(-1,0)
+  if(memory.size)pruneTracks([])
+  cutIndex=-1;show(reel,0);show(curtain,0);show(projection,0);reel.inert=true
   return
  }
- const index=at>=featureAt?cuts.length-1:cutAt(at)
- const cut=cuts[index],switched=index!==cutIndex
- if(switched){
-  clearTimeout(previewTimer)
-  if(reelFrame){reelFrame.v.pause();reelFrame.v.hidden=true;reelFrame.v.classList.remove('ready')}
-  cutIndex=index;cutLang='';reel.dataset.clip=index
-  still.src=index===0?posterPreload.src:'media/tour/'+cut[0]+'.webp'
-  reelFrame=makePlayer(index)
-  reelFrame.v.hidden=false;reelFrame.v.preload='auto'
-  reelFrame.blocked=false
-  updateRetry(reelFrame,false)
-  for(const s of players.values())if(Math.abs(index-s.i)>1)discardPlayer(s)
- }
- const s=reelFrame,v=s.v
- const alpha=ramp(at,1.62,2.10)*(1-ramp(at,featureAt+1.45,featureAt+3.56))
- reel.style.opacity=String(alpha);reel.inert=alpha<.5||at>=featureAt
- reel.style.pointerEvents=reel.inert?'none':'auto'
- if(cutLang!==document.documentElement.lang){
-  cutLang=document.documentElement.lang
-  const title=cut[english?5:4]
-  v.setAttribute('aria-label',title)
-  still.alt=title
-  el('reelTitle').textContent=title;el('reelLine').textContent=cut[english?7:6]
+ const i=cutAt(at),[key,begin,finish,duration]=watch[i]
+ const box=shotBounds,fraction=clamp((at-begin)/(finish-begin))
+ const first=i===0&&at<handoff
+ const changed=i!==cutIndex
+ if(changed||cutLang!==document.documentElement.lang){
+  cutIndex=i;reel.dataset.clip=i;cutLang=document.documentElement.lang
+  const label=cuts[i][english?5:4]
+  still.alt=label
+  el('reelTitle').textContent=label
+  el('reelLine').textContent=cuts[i][english?7:6]
   playScene.lastElementChild.textContent=english?'Play demo':'播放演示'
+  sceneFrames.setAttribute('aria-label',label)
  }
- const target=reelTime(index,at)
- s.wanted=target
- if(at>=featureAt){
-   clearTimeout(previewTimer)
-   if(!v.paused)v.pause()
-   s.seek()
- }else if(auto){
-   if(switched||Math.abs(v.currentTime-target)>.42)s.seek()
-   if(!v.ended||target<cut[3]-.25)runMovie(s)
- }else if(switched||Math.abs(at-lastPosition)>.001){
-   if(!v.paused)v.pause()
-   s.seek()
-   clearTimeout(previewTimer)
-   if(!reduce)previewTimer=setTimeout(()=>runMovie(s),200)
-   else updateRetry(s,true)
+ const alpha=ramp(at,.13,1.89)*(1-ramp(at,featureAt+1.45,featureAt+3.56))
+ show(reel,alpha);reel.inert=alpha<.5||at>=featureAt
+ reel.style.pointerEvents=reel.inert?'none':'auto'
+ screenBay.style.aspectRatio=String(box.aspect)
+ cueLabel.style.opacity=String(ramp(at,1.59,2.15)*(1-ramp(at,17.94,18.63)))
+ if(i===0){
+  const u=(at-peekTime)/(handoff-peekTime)*6.14
+  const mac=studioBoot.assets.computer
+  if(still.src!==mac.src)still.src=mac.src
+  if(dock&&!desktopDock.src)desktopDock.src=dock.src
+  show(desktopDock,ramp(u,4.9,5.94))
+  flyAssistant(at,box,now)
+ }else{
+  show(curtain,0);show(desktopDock,0)
+  if(changed)still.src=i===3?mediaBase+'final.webp':'media/tour/'+key+'.webp'
  }
- if(!navigator.connection?.saveData&&index<cuts.length-1&&target>cut[3]*.71)makePlayer(index+1)
- lastPosition=at
+ const room=i===3
+ if(room)paintStage(now,at,box)
+ else{show(theatre,0);show(projection,0)}
+ const onStage=i>=3
+ screenBay.classList.toggle('roomMedia',i>=4)
+ if(onStage){
+  screenBay.style.setProperty('--rig-width',box.sw+'px')
+  screenBay.style.setProperty('--rig-height',box.sh+'px')
+ }
+ still.style.opacity=String(room?1-ramp(at,launchTime,stageOpen):1)
+ if(first||room)selectTrack(-1,0)
+ else selectTrack(i,fraction*duration)
+ const keep=[i]
+ if(first){
+  if(at>=1.33){prepareTrack(0);keep.push(0)}
+ }else if(!navigator.connection?.saveData){
+  const next=room?4:i+1
+  if(next<6&&trackKeys[next]&&fraction>(room?.22:.45)){
+   prepareTrack(next);keep.push(next)
+  }
+  if(i===4&&fraction<.33)keep.push(2)
+  if(room&&fraction<.4)keep.push(2)
+  if(i>0&&fraction<.6)keep.push(i-1)
+ }
+ if(memory.size>keep.length||changed)pruneTracks(keep)
 }
 
 const chapters=[[0,'开场'],[1.91,'画布'],[3.8,'智能补全'],[6,'AI 创作'],[8.6,'舞台'],[11.9,'观众席'],[14.6,'演讲者'],[19,'AI 生成示例'],[37.47,'交互图表'],[53.76,'创意中心'],[70.28,'素材来源'],[80.28,'作者与许可'],[91.3,'SDK'],[102.6,'MCP'],[114.6,'下载'],[122.95,'创作故事'],[134.55,'项目与合作']]
@@ -265,8 +508,16 @@ const saved=chartOut-chartIn-span
 const positionOf=at=>at<=chartIn?at:at>=chartOut?at-saved:chartIn+span*(at-chartIn)/(chartOut-chartIn)
 const timeOf=pos=>pos<=chartIn?pos:pos>=chartIn+span?pos+saved:chartIn+(pos-chartIn)*(chartOut-chartIn)/span
 // The first chapter uses one continuous track for the six video excerpts.
-const stretch=v=>v+clamp((v-1.62)/16.38)*21.62
-const unbend=v=>v<1.62?v:v<39.62?1.62+(v-1.62)*(16.38/38):v-21.62
+// Interpolate in scroll distance. Each authored cue has enough vertical room.
+const stops=[[0,0],[peekTime,5.6],[handoff,15.6],[3.8,21.3],[6,31],[launchTime,41],[stageOpen,46],[11.9,57],[14.6,71],[18,83]]
+function mapStops(value,k){
+ for(let i=1;i<stops.length;i++){
+  const a=stops[i-1],b=stops[i]
+  if(value<=b[k])return mix(a[1-k],b[1-k],clamp((value-a[k])/(b[k]-a[k])))
+ }
+ return value+stops.at(-1)[1-k]-stops.at(-1)[k]
+}
+const stretch=v=>mapStops(v,0),unbend=v=>mapStops(v,1)
 const baseFraction=at=>stretch(positionOf(at))/stretch(positionOf(end))
 const baseFromScroll=f=>timeOf(unbend(f*stretch(positionOf(end))))
 let reading=null
@@ -310,6 +561,149 @@ function jump(n){
 const works=[["Lightfall", "David Haz", "https://reactbits.dev/backgrounds/lightfall"], ["Depth Carousel", "David Haz", "https://reactbits.dev/components/depth-carousel"], ["Dark Veil", "David Haz", "https://reactbits.dev/backgrounds/dark-veil"], ["Grid Motion", "David Haz", "https://reactbits.dev/backgrounds/grid-motion"], ["Strands", "David Haz", "https://reactbits.dev/animations/strands"], ["Gradient Blinds", "David Haz", "https://reactbits.dev/backgrounds/gradient-blinds"], ["Dome Gallery", "David Haz", "https://reactbits.dev/components/dome-gallery"], ["Floating Lines", "David Haz", "https://reactbits.dev/backgrounds/floating-lines"], ["Circular Gallery", "David Haz", "https://reactbits.dev/components/circular-gallery"], ["Light Tunnel", "David Haz", "https://reactbits.dev/backgrounds/light-tunnel"], ["Infinite Menu", "David Haz", "https://reactbits.dev/components/infinite-menu"], ["Hyperspeed", "David Haz", "https://reactbits.dev/backgrounds/hyperspeed"], ["Silk", "David Haz", "https://reactbits.dev/backgrounds/silk"], ["Iridescence", "David Haz", "https://reactbits.dev/backgrounds/iridescence"], ["Card Swap", "David Haz", "https://reactbits.dev/components/card-swap"], ["Liquid Ether", "David Haz", "https://reactbits.dev/backgrounds/liquid-ether"], ["Accordion Gallery", "David Haz", "https://reactbits.dev/components/accordion-gallery"], ["Orb", "David Haz", "https://reactbits.dev/backgrounds/orb"], ["Bounce Cards", "David Haz", "https://reactbits.dev/components/bounce-cards"], ["Ghost Fibers", "David Haz", "https://reactbits.dev/backgrounds/ghost-fibers"], ["Masonry", "David Haz", "https://reactbits.dev/components/masonry"], ["Color Bends", "David Haz", "https://reactbits.dev/backgrounds/color-bends"], ["Flex Carousel", "David Haz", "https://reactbits.dev/components/flex-carousel"], ["Aurora", "David Haz", "https://reactbits.dev/backgrounds/aurora"], ["Stack", "David Haz", "https://reactbits.dev/components/stack"]]
 let picked=12, weave, lastSection="", lastAtlas=-1, lastLayout='', weaveFailed=false
 const poster=new Image()
+// A single decode feeds every visible preview, including the source and
+// credit pages. A staging surface avoids 25 separate video readbacks.
+// Present the 25 previews with one upload and one draw. Hit targets stay in
+// the DOM so keyboard navigation, local labels and attribution links survive.
+const mosaicCanvas=el('mosaicScreen')
+let gridProgram
+function tileProgram(){
+ const gl=mosaicCanvas.getContext('webgl',{alpha:true,antialias:false,depth:false,premultipliedAlpha:true})
+ if(!gl)return null
+ const prog=gl.createProgram()
+ function shader(type,s){
+  const sh=gl.createShader(type);gl.shaderSource(sh,s);gl.compileShader(sh)
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+  gl.attachShader(prog,sh)
+ }
+ shader(gl.VERTEX_SHADER,`attribute vec2 a,b,c,d,e;
+ varying vec2 q,origin,size,factors;
+ void main(){gl_Position=vec4(a.x*2.-1.,1.-a.y*2.,0.,1.);q=b;origin=c;size=d;factors=e;}`)
+ shader(gl.FRAGMENT_SHADER,`precision highp float;
+ uniform sampler2D atlas;uniform float radius;
+ varying vec2 q,origin,size,factors;
+ void main(){
+  vec2 xy=q-.5;
+  float aspect=size.x/size.y*.5625;
+  vec2 crop=min(vec2(aspect,1./aspect),vec2(1.));
+  vec2 tex=.2*(origin+.5+xy*crop*.992/factors.y);
+  vec2 box=(abs(xy)-.5)*size+radius;
+  float sd=length(max(box,0.))+min(0.,max(box.x,box.y))-radius;
+  float alpha=(1.-smoothstep(-.8,.4,sd))*factors.x;
+  gl_FragColor=vec4(texture2D(atlas,tex).rgb*alpha,alpha);
+ }`)
+ gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error('Grid shader')
+ gl.useProgram(prog)
+ const vbo=gl.createBuffer(),data=new Float32Array(25*6*10)
+ gl.bindBuffer(gl.ARRAY_BUFFER,vbo)
+ gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW)
+ for(const [j,name] of ['a','b','c','d','e'].entries()){
+  const k=gl.getAttribLocation(prog,name)
+  gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,2,gl.FLOAT,false,40,j*8)
+ }
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+ for(const name of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,name,gl.CLAMP_TO_EDGE)
+ for(const name of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,name,gl.LINEAR)
+ const radii=gl.getUniformLocation(prog,'radius')
+ const triangle=[[0,0],[0,1],[1,0],[1,0],[0,1],[1,1]]
+ let shown=-1
+ return (src,stamp)=>{
+  const w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio,1.7,Math.sqrt(1750000/(w*h)))
+  const W=Math.round(w*scale),H=Math.round(h*scale)
+  if(W!==mosaicCanvas.width||H!==mosaicCanvas.height){
+   mosaicCanvas.width=W;mosaicCanvas.height=H
+   gl.viewport(0,0,W,H);gl.uniform1f(radii,Math.max(6,Math.min(16,w*.01)))
+  }
+  if(stamp!==shown){
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src)
+   shown=stamp
+  }
+  let k=0
+  for(let i=0;i<cards.length;i++){
+   const card=cards[i],r=card.bounds
+   if(!card.paint||!r)continue
+   card.over=mix(card.over||1,card.hot?1.06:1,.155)
+   for(const [u,v]of triangle){
+    data[k++]=(r.x+u*r.w)/w;data[k++]=(r.y+v*r.h)/h
+    data[k++]=u;data[k++]=v;data[k++]=i%5;data[k++]=Math.floor(i/5)
+    data[k++]=r.w;data[k++]=r.h;data[k++]=r.alpha;data[k++]=card.over
+   }
+  }
+  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)
+  if(k){gl.bufferSubData(gl.ARRAY_BUFFER,0,data.subarray(0,k));gl.drawArrays(gl.TRIANGLES,0,k/10)}
+ }
+}
+mosaicCanvas.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();gridProgram=null;lastAtlas=-1;el('gallery').classList.remove('unified');invalidate()
+})
+mosaicCanvas.addEventListener('webglcontextrestored',()=>{gridProgram=undefined;invalidate()})
+
+const wallFilm=el('wallFilm')
+let feeding=false,wallRequest=null,wallFrame=-1,wallSource=null,starting=false
+function atlasTick(){
+ if(!feeding||wallRequest!=null||document.hidden||!wallFilm.requestVideoFrameCallback)return
+ wallRequest=wallFilm.requestVideoFrameCallback((_,meta)=>{
+  wallRequest=null
+  if(!feeding||document.hidden)return
+  wallFrame=meta.mediaTime;surfaceDirty=true;schedule();atlasTick()
+ })
+}
+function armAtlas(){
+ if(!wallFilm.getAttribute('src')){
+   wallFilm.muted=true;wallFilm.playsInline=true;wallFilm.defaultMuted=true
+   wallFilm.src=mediaBase+'mosaic.mp4'
+ }
+}
+function feedAtlas(live){
+ feeding=Boolean(live&&!document.hidden&&!reduce)
+ if(!feeding){
+  if(wallRequest!=null){wallFilm.cancelVideoFrameCallback?.(wallRequest);wallRequest=null}
+  if(!wallFilm.paused)wallFilm.pause()
+  return
+ }
+ armAtlas()
+ if(wallFilm.paused&&!starting){
+   starting=true
+   wallFilm.play().catch(()=>{wallFilm.dataset.manual='true'}).finally(()=>{starting=false;if(!feeding)wallFilm.pause()})
+ }
+ atlasTick()
+}
+wallFilm.onplaying=()=>{delete wallFilm.dataset.manual;atlasTick()}
+wallFilm.onloadeddata=()=>{if(feeding){wallFrame=wallFilm.currentTime;invalidate()}}
+wallFilm.ontimeupdate=()=>{if(feeding&&(!wallFilm.requestVideoFrameCallback||Math.abs(wallFrame-wallFilm.currentTime)>.16)){wallFrame=wallFilm.currentTime;surfaceDirty=true;schedule()}}
+function paintAtlas(showWall,showSources,showCredit,mask){
+ const live=feeding&&wallFilm.readyState>=2&&wallFrame>=0
+ const frame=live?wallFilm.currentTime:-.5
+ const unify=live&&showWall>0&&t>=featureAt+meltEnd
+ if(unify&&gridProgram===undefined){
+  try{gridProgram=tileProgram()}catch{gridProgram=null}
+ }
+ if(unify&&gridProgram){
+  try{
+   gridProgram(wallFilm,frame)
+   el('gallery').classList.add('unified')
+   if(!showSources&&!showCredit){lastSection='';lastAtlas=frame;return}
+  }catch{gridProgram=null}
+ }
+ if(!unify||!gridProgram)el('gallery').classList.remove('unified')
+ const key=mask+':'+Number(!!showSources)+':'+(showCredit?picked:-1)
+ if(lastSection===key&&frame===lastAtlas)return
+ let src=poster
+ if(live){
+  if(!wallSource)wallSource=makeSurface(wallFilm.videoWidth,wallFilm.videoHeight)
+  wallSource.drawImage(wallFilm,0,0)
+  src=wallSource.canvas
+ }else if(!poster.naturalWidth)return
+ const w=(src.naturalWidth||src.width)/5,h=(src.naturalHeight||src.height)/5
+ function draw(ctx,i){
+  ctx.drawImage(src,i%5*w+1,Math.floor(i/5)*h+1,w-2,h-2,0,0,ctx.canvas.width,ctx.canvas.height)
+ }
+ if(showWall&&!(unify&&gridProgram))cards.forEach((card,i)=>{if(card.paint&&!card.photo.style.visibility)draw(card.ctx,i)})
+ if(showSources)motionFrames.forEach((ctx,i)=>draw(ctx,stackOrder[i]))
+ if(showCredit)draw(detail.getContext('2d',{alpha:false}),picked)
+ lastSection=key;lastAtlas=frame
+}
+
 const fullMark=studioBoot.assets.icon
 const lazyQueue=new Set()
 function useScript(path){
@@ -325,6 +719,7 @@ let assetPhase=0
 function upcomingAssets(sec){
  if(sec>3&&sec<38.3&&typeof chartMap==='undefined')useScript('media/regions.js')
  if(sec>21&&sec<74.6&&!poster.getAttribute('src'))poster.src='media/wall.jpg'
+ if(sec>26&&sec<38&&!reduce&&!navigator.connection?.saveData){wallFilm.preload='auto';armAtlas()}
  if(sec>35&&sec<64.6&&!(assetPhase&1)){
    assetPhase|=1
    for(const img of document.querySelectorAll('#photoStack [data-asset]'))img.src=img.dataset.asset
@@ -334,13 +729,15 @@ function upcomingAssets(sec){
    const icon=document.querySelector('#sdk [data-asset]')
    if(icon)icon.src=icon.dataset.asset
    useScript('media/weave.js')
-   useScript('weave-player.js')
+   useScript('weave-player.js?v=60')
  }
 }
 const grid=el('tiles'),feature=el('feature'),detail=el('detailArt')
 const cards=works.map(([title,creator,url],index)=>{
  const b=document.createElement('button'),photo=document.createElement('canvas'),desc=document.createElement('span')
- photo.width=512;photo.height=288;photo.ariaHidden='true'
+ photo.width=economical?320:448;photo.height=economical?180:252;photo.ariaHidden='true'
+ b.onpointerenter=()=>{cards[index].hot=true}
+ b.onpointerleave=()=>{cards[index].hot=false}
  b.setAttribute('aria-label',title+' · '+creator+' · 查看来源')
  desc.textContent=title
  b.append(photo,desc);grid.appendChild(b)
@@ -509,6 +906,7 @@ function placeTile(box,card,touch,mid,fade,sec,i){
  const travel=-touch*.27
  const dx=box.x+(box.cx-mid.cx)*travel,dy=box.y+(box.cy-mid.cy)*travel
  const scale=(1-.29*touch)*(.88+.12*locked)
+ card.bounds={x:dx+box.width*(1-scale)/2,y:dy+box.height*(1-scale)/2,w:box.width*scale,h:box.height*scale,alpha:fade*locked}
  b.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')'
  b.style.opacity=fade*locked
  b.inert=fade<.72||unfold<1||entry
@@ -516,8 +914,12 @@ function placeTile(box,card,touch,mid,fade,sec,i){
    // The glass pass draws the same artwork inside the liquid edge. When
    // WebGL is unavailable, let the actual artwork expand in its own tile.
    const cut=glassPlots?.composites&&unfold<.998?50:50*(1-unfold)
-   photo.style.clipPath='inset('+cut+'% round '+(28*(1-unfold))+'%)'
- }else if(photo.style.clipPath)photo.style.clipPath=''
+   if(cut===50){if(photo.style.visibility!=='hidden')photo.style.visibility='hidden'}
+   else {photo.style.visibility='';photo.style.clipPath='inset('+cut+'% round '+(28*(1-unfold))+'%)'}
+ }else{
+  if(photo.style.clipPath)photo.style.clipPath=''
+  if(photo.style.visibility)photo.style.visibility=''
+ }
 }
 
 function exhibits(now,iw,ih){
@@ -529,11 +931,11 @@ function exhibits(now,iw,ih){
  const showSources=ramp(t,69.92,72.43)*(1-ramp(t,79.72,82.08))
  const showCredit=ramp(t,80.15,82.35)*(1-ramp(t,89.78,92.14))
  const showSDK=ramp(t,91.04,93.66)*(1-ramp(t,100.9,103.05))
+ if(!showWall&&!showSources&&!showCredit&&feeding)feedAtlas(false)
  showOrigins(showSources)
  if(!showSDK){editPoint=null;draggingColor=false}
  const isSmall=iw/ih<.89
- show(surface,showWall)
- if(sec<meltEnd){surface.inert=true;surface.style.pointerEvents='none'}
+ show(surface,showWall,sec<meltEnd)
  show(el('credits'),showCredit)
  show(el('sdk'),showSDK)
  if(!showWall&&!showSources&&!showCredit&&!showSDK){
@@ -564,21 +966,10 @@ function exhibits(now,iw,ih){
     })
    }
   }
-  const shownCells=showWall?cards.reduce((n,c,i)=>c.paint?n|(1<<i):n,0):0
+  const shownCells=showWall?cards.reduce((n,c,i)=>c.paint&&!c.photo.style.visibility?n|(1<<i):n,0):0
   const drawDetail=showCredit>0
-  const source=poster
-  const section=shownCells+':'+Number(!!showSources)+':'+(drawDetail?picked:-1)
-  if(section!==lastSection){lastAtlas=-1;lastSection=section}
-  if(poster.naturalWidth&&lastAtlas<0){
-   const d=poster.naturalWidth,h=poster.naturalHeight
-   function paint(ctx,i){
-    ctx.drawImage(source,i%5*d/5+1,Math.floor(i/5)*h/5+1,d/5-2,h/5-2,0,0,ctx.canvas.width,ctx.canvas.height)
-   }
-   if(showWall)cards.forEach((card,i)=>{if(card.paint)paint(card.ctx,i)})
-   if(showSources)motionFrames.forEach((ctx,i)=>paint(ctx,stackOrder[i]))
-   if(drawDetail)paint(detail.getContext('2d',{alpha:false}),picked)
-   lastAtlas=0
-  }
+  feedAtlas(shownCells||showSources||drawDetail||sec>meltStart&&sec<meltEnd)
+  paintAtlas(showWall,showSources,drawDetail,shownCells)
   if(showCredit){
    const focus=reduce?1:ramp(t,80.02,82.65)
    const targetW=isSmall?Math.min(iw*.91,ih*.65):Math.min(iw*(iw<760?.495:.524),ih*1.08)
@@ -637,7 +1028,7 @@ el('moreStudio').onclick=()=>{resetSnap();pinStory(0)}
 el('visitCommunity').onclick=()=>{resetSnap();pinStory(storyCount)}
 let lastStoryPaint=-1,paintedSun=-1
 function sizeStory(){
- const ih=innerHeight,prelude=Math.round(25.65*ih*baseFraction(storyStart))
+ const ih=innerHeight,prelude=Math.round(32.9*ih*baseFraction(storyStart))
  const top=prelude+ih
  const bottom=top+Math.round(ih*readTime*.077),last=bottom+ih
  reading={prelude,top,bottom,last,ih,rate:6.5/readTime}
@@ -697,8 +1088,8 @@ function scrollStory(now,lift){
   linesAt(textAt*readTime,lift,exit,now)
   // Stretch the last amber light across the author and attribution chapters.
   const sun=frames(progress,[[0,.06],[.32,.93],[.63,1.91],[.84,2.98],[1,3.98]])[0]
-  if((!reduce&&now-lastStoryPaint>40)||Math.abs(paintedSun-sun)>.004||lastStoryPaint<0){
-   if(riverAt(sun,now))storyPaint.drawImage(resultArt.canvas,0,0)
+  if(!reduce||paintedSun!==sun||lastStoryPaint<0){
+   riverAt(sun,now,story)
    lastStoryPaint=now;paintedSun=sun
   }
   story.style.setProperty('--dusk',moon)
@@ -821,7 +1212,7 @@ addEventListener('keydown',e=>{
  if(!e.repeat)changeSentence(dir)
 })
 
-el('scroll').onclick=()=>scrollClosing(2.32)
+el('scroll').onclick=()=>scrollClosing(2.365)
 addEventListener('scroll',()=>{if(innerHeight!==heightOnScroll){retainFrame();return}if(!auto){goal=userPosition(fromScroll(clamp(scrollY/duration())));if(goal>1.45)first=false;invalidate()}},{passive:true})
 for(const type of ['wheel','touchstart','pointerdown'])addEventListener(type,e=>{if(type==='wheel'||!e.target.closest('button,a,input'))stop()},{passive:true})
 addEventListener('keydown',e=>{
@@ -835,7 +1226,7 @@ addEventListener('keydown',e=>{
 })
 
 function texture(time){
- if(!sky.naturalWidth||(time>=texture.last&&time-texture.last<1/30))return
+ if(!sky.naturalWidth||time===texture.last)return
  texture.last=time
  const phase=(time*.26*48/(Math.PI*2)+2)%48
  for(let i=0;i<2;i++){
@@ -936,7 +1327,7 @@ void main(){
  gl.enableVertexAttribArray(id);gl.vertexAttribPointer(id,2,gl.FLOAT,false,0,0)
  const locations=Object.fromEntries(['viewport','clock','sourceY','diameter','arrival','bloom','release'].map(n=>[n,gl.getUniformLocation(program,n)]))
  return (tw,th,y,d,clock,arrival,bloom,release)=>{
-  const resolution=Math.min(devicePixelRatio,996/tw,778/th)
+  const resolution=Math.min(devicePixelRatio,Math.sqrt((economical?300000:580000)/(tw*th)))
   const w=Math.round(tw*resolution),h=Math.round(th*resolution)
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
   gl.uniform2f(locations.viewport,w,h)
@@ -977,7 +1368,7 @@ function openingArt(now,L,tw,th){
    if(!halo){limitedHalo=true;intro.classList.add('softHalo')}
  }
  const key=[d,y,tw,th,stay,arrival,reveal].join('/')
- if(key===haloFrame&&(reduce||now-lastHalo<1000/32))return
+ if(key===haloFrame&&reduce)return
  haloFrame=key;lastHalo=now
  show(ambient,stay*ramp(L,.02,.53))
  if(halo)halo(tw,th,y,d,clock,arrival,power,release)
@@ -1054,11 +1445,12 @@ function landscapeMaps(gl,program){
  gl.activeTexture(gl.TEXTURE0)
 }
 
-const afterglowFragment="precision highp float;\nuniform vec2 u_resolution;uniform float u_time,u_act,u_duration,u_wind;\nfloat hash(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}\nfloat fb(vec2 p){float v=0.,a=.51;for(int i=0;i<7;i++){v+=a*n(p);p=mat2(1.81,1.03,-1.03,1.81)*p+3.7;a*=.49;}return v;}\nuniform sampler2D u_surface;\nuniform sampler2D u_shore;\nfloat square(float v){return v*v;}\nvec3 surface(vec2 p,float t){\n // Perspective compresses waves with distance. The mip levels remove\n // sub-pixel ripples at the horizon instead of allowing them to shimmer.\n vec2 q=vec2(p.x*.192,.211)/(.121-p.y);\n q.y+=.011*p.x;\n vec3 low=texture2D(u_surface,q+vec2(.0034,-.0095)*t).rgb-.5;\n vec3 mid=texture2D(u_surface,q*vec2(2.37,3.47)+.016*low.zx+vec2(-.0062,-.019)*t).rgb-.5;\n vec3 cap=texture2D(u_surface,q*vec2(6.28,8.37)+.009*mid.xy+vec2(.015,-.032)*t).rgb-.5;\n vec3 foam=texture2D(u_surface,q*vec2(13.1,16.8)+.013*cap.yx+vec2(-.019,-.05)*t).rgb-.5;\n return low*1.04+mid*.77+cap*.54+foam*.25;\n}\nvec3 banks(vec3 col,vec2 p,float night,float t,vec3 wave,float px){\n float d=max(0.,-p.y);\n float bank=abs(p.x);\n float ripple=(wave.y+.3*wave.z)*(.007+.37*d);\n float rx=p.x+(.006+.25*d)*wave.x;\n vec4 hills=texture2D(u_shore,vec2(.5+.5*rx,.5))*.22;\n float tint=exp(-bank*3.1);\n vec3 air=mix(vec3(1.,.57,.61)+vec3(.05,.16,.035)*tint,vec3(.38,.155,.33)+vec3(.34,.1,.022)*tint,night);\n for(int j=0;j<4;j++){\n  float i=float(j);\n  float hill=j==0?hills.r:j==1?hills.g:j==2?hills.b:hills.a;\n  float shore=j==0?.0008:j==1?.0032:j==2?.007:j==3?.013:0.;\n  float edge=j==0?.007:j==1?.00365:j==2?.0018:.00062;\n  float behind=1.-smoothstep(.04,.58,bank);\n  float aa=px*.69+edge*(1.+.55*behind);\n  float z=(p.y< -shore)?(-p.y-shore)*1.18+ripple:p.y+shore;\n  float cover=(1.-smoothstep(hill-aa,hill+aa,z))*smoothstep(.0003,aa*1.37,hill);\n  float haze=clamp(.58-.158*i+.12*behind+.1*exp(-max(z,0.)*48.),0.,.84);\n  vec3 rock=mix(vec3(.225,.106,.291),vec3(.069,.039,.139),i/3.);\n  rock=mix(rock,vec3(.041,.032,.108),night);\n  vec3 ridge=mix(rock,air,haze);\n  if(p.y< -shore){\n    float reflectivity=exp(-d*7.2)*(.82+.21*wave.z);\n    ridge=mix(col,ridge*vec3(.89,.79,1.),reflectivity);\n  }\n  col=mix(col,ridge,cover);\n }\n return col;\n}\nvoid main(){\n vec2 p=(gl_FragCoord.xy-u_resolution*vec2(.5,.39))/u_resolution.y;\n float px=1./u_resolution.y;\n float t=u_time*u_wind;\n float s=u_act-1.+smoothstep(0.,u_duration,u_time);\n float h=.152-.052*min(s,1.)-.074*clamp(s-1.,0.,1.)-.095*clamp(s-2.,0.,1.);\n float night=smoothstep(1.36,3.95,s),sun=1.-smoothstep(2.55,3.,s);\n float d=max(0.,-p.y);\n vec3 w=vec3(0.);\n float z=abs(p.y),x=p.x;\n if(p.y<0.){\n  w=surface(p,t);\n  z=abs(d*(.94+.59*w.y)+.039*w.z);\n  x+=w.x*(.024+d*.19);\n }\n float l=length(vec2(x,z-h)),g=exp(-x*x*3.6-z*4.);\n vec3 sky=mix(vec3(.99,.45,.55),vec3(.22,.17,.44),smoothstep(0.,.6,z));\n sky+=vec3(.11,.12,.1)*exp(-square((z-.19)*6.))+vec3(.24,.32,.02)*g;\n sky=mix(sky,mix(vec3(.45,.21,.45),vec3(.035,.045,.16),smoothstep(0.,.49,z))+g*vec3(.39,.15,.01),night);\n vec2 q=vec2(x*3.-.023*t,log(z+.08)*4.2+.3*x);\n float f=fb(q+fb(q*.64+2.3+t*.009)*1.64);\n float cloud=smoothstep(.38,.73,f)*smoothstep(.015,.19,z);\n sky=mix(sky,mix(vec3(1.,.58,.64),vec3(.31,.19,.46),smoothstep(.49,.75,f)+z*.29)*(1.-night*.78),cloud*.84);\n if(p.y>=0.){\n  sky+=vec3(1.,.49,.17)*(.46*exp(-l*8.)+.46*exp(-abs(l-.052)*46.))*sun;\n  sky=mix(sky,vec3(1.,.98,.79),sun*(1.-smoothstep(.051,.053,l)));\n  vec2 b=p*99.;float star=hash(floor(b));\n  sky+=night*step(.986,star)*smoothstep(.11,.39,z)*exp(-length(fract(b)-.5)*22.)*(.7+.3*sin(t+star*888.));\n }else{\n  // View-dependent sky reflection, deeper colour in the troughs.\n  float facing=clamp(d*(1.+.35*w.y)+w.z*.047,.0,.7);\n  float fresnel=.036+.964*pow(1.-facing,4.2);\n  vec3 base=mix(vec3(.081,.055,.174),vec3(.031,.028,.083),night);\n  sky=mix(base,sky*vec3(.92,.848,.969),.21+fresnel*.79);\n  sky+=vec3(.065,.048,.077)*(w.z+.35*w.x)*(1.-night*.68);\n  sky+=vec3(.032,.033,.054)*smoothstep(.12,.51,w.y)*(1.-night*.46);\n  // A broken reflection of the solar disc. Different wave slopes pick up\n  // the sun at different distances and split its reflection into glints.\n  float across=p.x+w.x*(.067+.32*d)+w.z*(.018+.06*d);\n  float pitch=(d-max(h,0.))*.42+.31*w.y+.098*w.z;\n  float spot=length(vec2(across,pitch));\n  float glitter=1.-smoothstep(.018,.056+px*1.8,spot);\n  float warm=exp(-square(across/(.075+.13*d))-.97*d);\n  float path=exp(-abs(p.x)*9.-2.4*d);\n  sky+=sun*vec3(1.,.47,.115)*(path*.31+warm*.31+exp(-spot*16.)*.25);\n  sky=mix(sky,vec3(1.05,1.01,.80),glitter*sun);\n }\n if(p.y<.25&&p.y>-.29)sky=banks(sky,p,night,t,w,px);\n if(p.y<.055){\n  float amount=smoothstep(.17,.57,abs(p.x))*(.055+night);\n  float offset=p.x+w.x*(.005+d*.22)+w.z*d*.06;\n  float u=offset*119.;\n  float seed=hash(vec2(floor(u),7.));\n  float dy=p.y+.007+.005*seed;\n  float glow=exp(-abs(fract(u)-.5)*7.);\n  float flicker=smoothstep(.03,.31,w.y+.4*w.z);\n  float hit=2.5*exp(-abs(dy)*490.)+step(dy,0.)*exp(dy*13.)*(.34+2.25*flicker);\n  sky+=vec3(1.,.6,.26)*amount*step(.65,seed)*glow*hit;\n }\n sky*=1.-.22*dot(p,p);\n sky+=(hash(gl_FragCoord.xy)-.5)*.018;\n gl_FragColor=vec4(sky,1.);\n}\n"
-const resultArt=el('artwork').getContext('2d',{alpha:false})
+const afterglowFragment="precision highp float;\nuniform vec2 u_resolution;uniform float u_time,u_act,u_duration,u_wind;\nfloat hash(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}\nfloat fb(vec2 p){float v=0.,a=.51;for(int i=0;i<7;i++){v+=a*n(p);p=mat2(1.81,1.03,-1.03,1.81)*p+3.7;a*=.49;}return v;}\nuniform sampler2D u_surface;\nuniform sampler2D u_shore;\nfloat square(float v){return v*v;}\nvec3 surface(vec2 p,float t){\n // Perspective compresses waves with distance. The mip levels remove\n // sub-pixel ripples at the horizon instead of allowing them to shimmer.\n vec2 q=vec2(p.x*.192,.211)/(.121-p.y);\n q.y+=.011*p.x;\n vec3 low=texture2D(u_surface,q+vec2(.0034,-.0095)*t).rgb-.5;\n vec3 mid=texture2D(u_surface,q*vec2(2.37,3.47)+.016*low.zx+vec2(-.0062,-.019)*t).rgb-.5;\n vec3 cap=texture2D(u_surface,q*vec2(6.28,8.37)+.009*mid.xy+vec2(.015,-.032)*t).rgb-.5;\n vec3 foam=texture2D(u_surface,q*vec2(13.1,16.8)+.013*cap.yx+vec2(-.019,-.05)*t).rgb-.5;\n return low*1.04+mid*.77+cap*.54+foam*.25;\n}\nvec3 banks(vec3 col,vec2 p,float night,float t,vec3 wave,float px){\n float d=max(0.,-p.y);\n float bank=abs(p.x);\n float ripple=(wave.y+.3*wave.z)*(.007+.37*d);\n float rx=p.x+(.006+.25*d)*wave.x;\n vec4 hills=texture2D(u_shore,vec2(.5+.5*rx,.5))*.22;\n float tint=exp(-bank*3.1);\n vec3 air=mix(vec3(1.,.57,.61)+vec3(.05,.16,.035)*tint,vec3(.38,.155,.33)+vec3(.34,.1,.022)*tint,night);\n for(int j=0;j<4;j++){\n  float i=float(j);\n  float hill=j==0?hills.r:j==1?hills.g:j==2?hills.b:hills.a;\n  float shore=j==0?.0008:j==1?.0032:j==2?.007:j==3?.013:0.;\n  float edge=j==0?.007:j==1?.00365:j==2?.0018:.00062;\n  float behind=1.-smoothstep(.04,.58,bank);\n  float aa=px*.69+edge*(1.+.55*behind);\n  float z=(p.y< -shore)?(-p.y-shore)*1.18+ripple:p.y+shore;\n  float cover=(1.-smoothstep(hill-aa,hill+aa,z))*smoothstep(.0003,aa*1.37,hill);\n  float haze=clamp(.58-.158*i+.12*behind+.1*exp(-max(z,0.)*48.),0.,.84);\n  vec3 rock=mix(vec3(.225,.106,.291),vec3(.069,.039,.139),i/3.);\n  rock=mix(rock,vec3(.041,.032,.108),night);\n  vec3 ridge=mix(rock,air,haze);\n  if(p.y< -shore){\n    float reflectivity=exp(-d*7.2)*(.82+.21*wave.z);\n    ridge=mix(col,ridge*vec3(.89,.79,1.),reflectivity);\n  }\n  col=mix(col,ridge,cover);\n }\n return col;\n}\nvoid main(){\n vec2 p=(gl_FragCoord.xy-u_resolution*.5)/max(u_resolution.y,u_resolution.x*.5625)+vec2(0.,.11);\n float px=1./u_resolution.y;\n float t=u_time*u_wind;\n float s=u_act-1.+smoothstep(0.,u_duration,u_time);\n float h=.152-.052*min(s,1.)-.074*clamp(s-1.,0.,1.)-.095*clamp(s-2.,0.,1.);\n float night=smoothstep(1.36,3.95,s),sun=1.-smoothstep(2.55,3.,s);\n float d=max(0.,-p.y);\n vec3 w=vec3(0.);\n float z=abs(p.y),x=p.x;\n if(p.y<0.){\n  w=surface(p,t);\n  z=abs(d*(.94+.59*w.y)+.039*w.z);\n  x+=w.x*(.024+d*.19);\n }\n float l=length(vec2(x,z-h)),g=exp(-x*x*3.6-z*4.);\n vec3 sky=mix(vec3(.99,.45,.55),vec3(.22,.17,.44),smoothstep(0.,.6,z));\n sky+=vec3(.11,.12,.1)*exp(-square((z-.19)*6.))+vec3(.24,.32,.02)*g;\n sky=mix(sky,mix(vec3(.45,.21,.45),vec3(.035,.045,.16),smoothstep(0.,.49,z))+g*vec3(.39,.15,.01),night);\n vec2 q=vec2(x*3.-.023*t,log(z+.08)*4.2+.3*x);\n float f=fb(q+fb(q*.64+2.3+t*.009)*1.64);\n float cloud=smoothstep(.38,.73,f)*smoothstep(.015,.19,z);\n sky=mix(sky,mix(vec3(1.,.58,.64),vec3(.31,.19,.46),smoothstep(.49,.75,f)+z*.29)*(1.-night*.78),cloud*.84);\n if(p.y>=0.){\n  sky+=vec3(1.,.49,.17)*(.46*exp(-l*8.)+.46*exp(-abs(l-.052)*46.))*sun;\n  sky=mix(sky,vec3(1.,.98,.79),sun*(1.-smoothstep(.051,.053,l)));\n  vec2 b=p*99.;float star=hash(floor(b));\n  sky+=night*step(.986,star)*smoothstep(.11,.39,z)*exp(-length(fract(b)-.5)*22.)*(.7+.3*sin(t+star*888.));\n }else{\n  // View-dependent sky reflection, deeper colour in the troughs.\n  float facing=clamp(d*(1.+.35*w.y)+w.z*.047,.0,.7);\n  float fresnel=.036+.964*pow(1.-facing,4.2);\n  vec3 base=mix(vec3(.081,.055,.174),vec3(.031,.028,.083),night);\n  sky=mix(base,sky*vec3(.92,.848,.969),.21+fresnel*.79);\n  sky+=vec3(.065,.048,.077)*(w.z+.35*w.x)*(1.-night*.68);\n  sky+=vec3(.032,.033,.054)*smoothstep(.12,.51,w.y)*(1.-night*.46);\n  // A broken reflection of the solar disc. Different wave slopes pick up\n  // the sun at different distances and split its reflection into glints.\n  float across=p.x+w.x*(.067+.32*d)+w.z*(.018+.06*d);\n  float pitch=(d-max(h,0.))*.42+.31*w.y+.098*w.z;\n  float spot=length(vec2(across,pitch));\n  float glitter=1.-smoothstep(.018,.056+px*1.8,spot);\n  float warm=exp(-square(across/(.075+.13*d))-.97*d);\n  float path=exp(-abs(p.x)*9.-2.4*d);\n  sky+=sun*vec3(1.,.47,.115)*(path*.31+warm*.31+exp(-spot*16.)*.25);\n  sky=mix(sky,vec3(1.05,1.01,.80),glitter*sun);\n }\n if(p.y<.25&&p.y>-.29)sky=banks(sky,p,night,t,w,px);\n if(p.y<.055){\n  float amount=smoothstep(.17,.57,abs(p.x))*(.055+night);\n  float offset=p.x+w.x*(.005+d*.22)+w.z*d*.06;\n  float u=offset*119.;\n  float seed=hash(vec2(floor(u),7.));\n  float dy=p.y+.007+.005*seed;\n  float glow=exp(-abs(fract(u)-.5)*7.);\n  float flicker=smoothstep(.03,.31,w.y+.4*w.z);\n  float hit=2.5*exp(-abs(dy)*490.)+step(dy,0.)*exp(dy*13.)*(.34+2.25*flicker);\n  sky+=vec3(1.,.6,.26)*amount*step(.65,seed)*glow*hit;\n }\n sky*=1.-.22*dot(p,p);\n sky+=(hash(gl_FragCoord.xy)-.5)*.018;\n gl_FragColor=vec4(sky,1.);\n}\n"
+const resultArt=el('artwork').getContext('2d')
 let resultGL=null,resultUnavailable=false,previousResult='',resultPaint=-1000
 function makeSunset(){
  const plane=document.createElement('canvas')
+ plane.className='skyPlane';plane.setAttribute('aria-hidden','true')
  plane.width=16;plane.height=9
  const gl=plane.getContext('webgl',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'})
  if(!gl)return null
@@ -1081,17 +1473,21 @@ function makeSunset(){
  gl.uniform1f(u.u_wind,1)
  plane.addEventListener('webglcontextlost',event=>{event.preventDefault();resultGL=null;resultUnavailable=true})
  plane.addEventListener('webglcontextrestored',()=>{resultUnavailable=false;previousResult=-1;invalidate()})
- return (phase,time,duration)=>{
-   const target=Math.max(innerHeight,innerWidth*9/16)*Math.min(devicePixelRatio,2)
-   const rows=Math.min(100,Math.max(54,Math.ceil(target/9)))
-   if(plane.height!==9*rows){
-    plane.width=16*rows;plane.height=9*rows
-    gl.viewport(0,0,plane.width,plane.height)
-    gl.uniform2f(u.u_resolution,plane.width,plane.height)
+ return (phase,time,duration,target)=>{
+   if(plane.parentNode!==target)target.prepend(plane)
+   const isStage=target===projection
+   const ratio=isStage?16/9:innerWidth/innerHeight
+   const nativeWidth=isStage?shotBounds.dest.width:innerWidth
+   const scale=Math.min(devicePixelRatio,Math.sqrt((economical?560000:1040000)*ratio)/nativeWidth)
+   const w=Math.max(8,Math.round(nativeWidth*scale)),h=Math.round(w/ratio)
+   if(plane.width!==w||plane.height!==h){
+    plane.width=w;plane.height=h
+    gl.viewport(0,0,w,h)
+    gl.uniform2f(u.u_resolution,w,h)
    }
    gl.uniform1f(u.u_act,phase+1);gl.uniform1f(u.u_time,Math.max(0,time));gl.uniform1f(u.u_duration,duration)
    gl.drawArrays(gl.TRIANGLES,0,3)
-   resultArt.drawImage(plane,0,0,1600,900)
+
  }
 }
 function resultTitle(g,phase,strength=1){
@@ -1250,7 +1646,7 @@ function drawPlot(canvas,type,clock,age,hover,big=false){
  const move=(i,amp=1)=>amp*amplitude*sin(i*1.51+t*1.32)
  g.lineJoin='round';g.lineCap='round'
  if(type==='voxel3D'||type==='surface'){
-  const voxel=type==='voxel3D',sz=voxel?(big?112:72):38,rows=voxel?(big?69:46):29
+  const voxel=type==='voxel3D',sz=voxel?(big?88:46):(big?38:27),rows=voxel?(big?54:30):(big?29:21)
   const yaw=.64+angle+.045*sin(t*.65),cs=cos(yaw),sn=sin(yaw)
   const coord=(x,z,h)=>[240+259*x*cs-195*z*sn,164+(259*x*sn+195*z*cs)*.348-h]
   const project=(i,j)=>{
@@ -1493,17 +1889,19 @@ let samplePage=-1,lastSample=-1,lastFrame=-1
 el('getSample').addEventListener('click',stop)
 // The sun and the text follow the same scroll coordinate in either direction.
 // Only ripples, shifting clouds and starlight use the animation clock.
-function riverAt(phase,now){
+function riverAt(phase,now,target){
  if(!resultGL&&!resultUnavailable){
   try{resultGL=makeSunset();}catch(error){resultUnavailable=true}
  }
  if(!resultGL)return false
  const clock=reduce?5:10+(now-started)/1000
- resultGL(phase-ramp(clock,0,10),clock,10)
+ resultGL(phase-ramp(clock,0,10),clock,10,target)
  return true
 }
 function sampleArtAt(now,sec,width,height){
- if(lastSample>=0&&now-lastSample<1000/28&&Math.abs(lastFrame-sec)<.004)return
+ riverAt(frames(sec,[[0,3.92],[1.1,3.92],[3.9,.09],[6.8,.82],[10.65,1.78],[14.5,2.99],[18.1,3.92]])[0],now,sample)
+ if(lastSample>=0&&lastFrame===sec&&sampleArtAt.w===width&&sampleArtAt.h===height)return
+ sampleArtAt.w=width;sampleArtAt.h=height
  lastSample=now;lastFrame=sec
  const ratio=width/height
  const w=Math.max(1,Math.round(Math.min(1600,ratio*1250))),h=Math.round(w/ratio)
@@ -1515,9 +1913,7 @@ function sampleArtAt(now,sec,width,height){
    el('sampleStage').setAttribute('aria-label',tr(sampleWords[page]))
  }
  const g=sampleInk
- const fit=Math.max(w/1600,h/900)
- if(riverAt(phase,now))g.drawImage(resultArt.canvas,(w-1600*fit)/2,(h-900*fit)/2,1600*fit,900*fit)
- else g.clearRect(0,0,w,h)
+ g.clearRect(0,0,w,h)
  const lines=[[3,-2,2.15],[1,6.8,10.65],[2,10.65,14.5],[3,14.5,18.5]]
  for(const [index,enter,leave] of lines){
    const opacity=reduce?Number(sec>=enter&&sec<leave):ramp(sec,enter-.37,enter+.47)*(1-ramp(sec,leave-.48,leave+.32))
@@ -1550,9 +1946,9 @@ function sampleAndCharts(now,iw,ih,sw,sh){
  const live=sec>0&&sec<22.31,into=ramp(sec,0,3.7),out=ramp(sec,18.2,22.35)
  const userPreview=true
  if(live){
-  const fromX=iw*.5-.282*sw
-  const fromY=ih*.5-.292*sh
-  const fromW=sw*.201
+  const fromX=iw*.5+(.19453-.5)*sw
+  const fromY=ih*.5+((352/1664-.4695)*1.105)*sh
+  const fromW=sw*(560/2560)
   const f=reduce?1:into
   // Cover the same 16:9 rectangle as the presenter until it is fully opaque.
   // Only then let the landscape extend to the longer viewport edge.
@@ -1608,6 +2004,7 @@ function crystalPass(canvas){
  // Sample the artwork as a refracted image inside the original glass.
 // The front grows from the chart to the exact rounded rectangle of its tile.
 uniform sampler2D material;
+uniform vec2 cellOrigin;
 uniform float turn;
 uniform vec2 cellSize;
 uniform vec2 insetRatio;
@@ -1631,7 +2028,7 @@ vec4 exchange(vec2 local,vec4 chart){
  float ray=band-mix(-.16,.97,turn);
  float edge=exp(-abs(ray)*29.)*surge;
  vec2 bend=normalize(p+vec2(.0001))*(edge*.043);
- vec3 art=texture2D(material,st-bend).rgb;
+ vec3 art=texture2D(material,.2*(cellOrigin+clamp(st-bend,.004,.996))).rgb;
  float spray=1.-smoothstep(-.064,.052,ray-chart.a*.18*surge);
  float frost=smoothstep(.02,.64,turn)*.74;
  chart.rgb=mix(chart.rgb,(art+.15*vec3(1.,.58,.97))*chart.a,frost);
@@ -1693,11 +2090,11 @@ float sq(float x){return exp(-x*x);}
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW)
  gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,2,gl.FLOAT,false,0,0)
  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.BLEND)
- const uniforms=Object.fromEntries(['time','box','stepUV','paint','turn','insetRatio','cellSize','radius','material'].map(k=>[k,gl.getUniformLocation(p,k)]))
+ const uniforms=Object.fromEntries(['time','box','stepUV','paint','turn','insetRatio','cellSize','radius','material','cellOrigin'].map(k=>[k,gl.getUniformLocation(p,k)]))
  const textures=new Map()
  gl.uniform1i(uniforms.paint,0)
  function begin(w,h){
-  const k=Math.min(devicePixelRatio,1.7,2048/w,1512/h)
+  const k=Math.min(devicePixelRatio,1.6,Math.sqrt((economical?570000:1024000)/(w*h)))
   const W=Math.round(w*k),H=Math.round(h*k)
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;gl.viewport(0,0,W,H)}
   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)
@@ -1711,26 +2108,23 @@ float sq(float x){return exp(-x*x);}
  const blank=gl.createTexture()
  gl.bindTexture(gl.TEXTURE_2D,blank)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  gl.activeTexture(gl.TEXTURE0)
  function artInput(tile){
    let turn=tile&&composites?tile.turn:0
    if(turn>0){
      gl.activeTexture(gl.TEXTURE1)
-     const src=tile.card.ctx.canvas
-     if(!artTextures.has(src)){
-       const tex=gl.createTexture()
-       artTextures.set(src,{tex,frame:null})
-       gl.bindTexture(gl.TEXTURE_2D,tex)
-       for(const e of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,e,gl.LINEAR)
-       for(const e of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,e,gl.CLAMP_TO_EDGE)
+     const src=wallSource&&lastAtlas>=0?wallSource.canvas:poster
+     if(src.width&&artTextures.get(src)!==lastAtlas){
+       try{
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src)
+        artTextures.clear()
+        artTextures.set(src,lastAtlas)
+       }catch{composites=false;turn=0;lastLayout=''}
      }
-     const obj=artTextures.get(src)
-     gl.bindTexture(gl.TEXTURE_2D,obj.tex)
-     if(obj.frame!==lastAtlas){
-       try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);obj.frame=lastAtlas}
-       catch(error){composites=false;turn=0;gl.bindTexture(gl.TEXTURE_2D,blank)}
-     }
+     gl.uniform2f(uniforms.cellOrigin,tile.tx,tile.ty)
      gl.activeTexture(gl.TEXTURE0)
      gl.uniform2f(uniforms.insetRatio,tile.scaleX,tile.scaleY)
      gl.uniform2f(uniforms.cellSize,tile.box.width,tile.box.height)
@@ -1830,7 +2224,7 @@ el('browsePlots').onclick=()=>{stop();openLarge(1)}
 function chartShow(ms,sec,iw,ih){
  const up=ramp(sec,18.92,22.31)
  const visible=sec<meltEnd?up:0
- show(chartStage,visible)
+ show(chartStage,visible,sec>=dockStart)
  const alignment=ramp(sec,dockStart,dockEnd)
  const docking=sec>=dockStart
  if(visible){
@@ -1852,7 +2246,7 @@ function chartShow(ms,sec,iw,ih){
   for(const o of galleryTiles){o.on=false;o.hover=null}
  }
  if(plotPanel.open){
-  if(ms-recentBeat<33)return
+  if(ms-recentBeat<12)return
   recentBeat=ms
   if(glassDetail===undefined)glassDetail=createCrystal('crystalDetail',plotPanel)
   const secs=(ms-largeOrigin)*.001
@@ -1864,6 +2258,10 @@ function chartShow(ms,sec,iw,ih){
  }
  const dt=Math.min(.074,(ms-lastMove)*.001);lastMove=ms
  if(!reduce&&!galleryTiles.some(o=>o.hover&&(o.hoverUntil>ms||o.link.matches(':focus-visible'))))travelTime+=dt*(1-ramp(sec,dockStart-1.45,dockStart))
+ // Repaint chart detail in a rolling budget. Glass lighting and all transforms
+ // still run on every refresh, including during the handover.
+ const refresh=galleryTiles.filter(o=>o.on&&!docking&&ms>=o.next).sort((a,b)=>a.next-b.next)
+ const repaintSlot=refresh[0]
  const compact=iw/ih<.84
  const step=railSpacing(iw,ih)
  const centers=compact?[.305,.50,.695]:[.278,.50,.722]
@@ -1899,12 +2297,12 @@ function chartShow(ms,sec,iw,ih){
    }
    link.style.width=w+'px';link.style.height=h+'px'
    link.style.transform='translate3d('+x+'px,'+y+'px,0)'
-   const desired=Math.max(320,Math.min(656,Math.round(step*devicePixelRatio/24)*24))
+   const desired=Math.max(288,Math.min(economical?416:544,Math.round(step*devicePixelRatio/24)*24))
    if(canvas.width!==desired){canvas.width=desired;canvas.height=Math.round(desired*.55);item.next=0}
-   const repaint=item.next===0||(ms>=item.next&&ms-lastScrollAt>110)
+   const repaint=item.next===0||item===repaintSlot
    if(repaint){
      drawPlot(canvas,type,reduce?2:now+index*.273,(ms-item.begin)*.001,null)
-     item.next=ms+(type==='voxel3D'||type==='map'?82:50)
+     item.next=ms+(['voxel3D','map','surface'].includes(type)?390:60)
    }
    const composite=glassPlots?.composites&&turn>0
    // For file URLs a tile might be unavailable as a texture. In that
@@ -1913,7 +2311,7 @@ function chartShow(ms,sec,iw,ih){
    link.style.opacity=composite?'1':String(1-turn)
    if(composite){
      const card=cards[tileY*5+tileX]
-     glassPlots.draw(canvas,box.x/iw,box.y/ih,box.width/iw,box.height/ih,now+index*.47,repaint,{box,card,turn,scaleX:box.width/w,scaleY:box.height/h})
+     glassPlots.draw(canvas,box.x/iw,box.y/ih,box.width/iw,box.height/ih,now+index*.47,repaint,{box,card,turn,tx:tileX,ty:tileY,scaleX:box.width/w,scaleY:box.height/h})
    }else if(glassPlots&&turn===0)glassPlots.draw(canvas,x/iw,y/ih,w/iw,h/ih,now+index*.47,repaint)
  }
 }
@@ -1922,23 +2320,25 @@ function render(now){
  upcomingAssets(t-featureAt)
  const seconds=(now-started)/1000,L=reduce||!first?6:Math.max(seconds,6*ramp(t,0,.96))
  const camera=el('camera')
- if(t<featureAt+3.4&&camera.hasAttribute('data-sleep'))camera.removeAttribute('data-sleep')
- let iw=innerWidth,ih=innerHeight,w=win.offsetWidth,h=w/1.7
+ if(t<featureAt+3.7&&camera.hasAttribute('data-sleep'))camera.removeAttribute('data-sleep')
+ let iw=innerWidth,ih=innerHeight,w=0,h=0
+ if(t<featureAt+3.7)shotBounds=framing(cutAt(t),iw,ih,t)
  const compact=iw/ih<.8
  const chrome=ramp(L,3.7,5.26)
- if(t<3.3){
+ if(t<3.18){
   texture(reduce?0:seconds)
-  const shrink=ramp(t,.06,2.28),alpha=1-ramp(t,1.40,2.05)
+  const shrink=ramp(t,.06,peekTime),alpha=1-ramp(t,3.149,3.17)
+  const dest=shotBounds.start
   show(intro,alpha)
-  const tw=mix(iw,w,shrink),th=mix(ih,w*9/16,shrink)
+  const tw=mix(iw,dest.width,shrink),th=mix(ih,dest.height,shrink)
   intro.style.width=tw+'px';intro.style.height=th+'px'
-  intro.style.transform='translate('+((iw-tw)/2)+'px,'+((ih-th)/2)+'px)'
+  intro.style.transform='translate3d('+shrink*dest.left+'px,'+shrink*dest.top+'px,0)'
   openingArt(now,L,tw,th)
   const text=ramp(L,2.56,4.68)
   const hdr=$('h1')
   show(hdr,text)
   const displaySize=Math.min(iw*(english?(compact?.108:.088):(compact?.106:.092)),ih*.097,124)
-  hdr.style.fontSize=mix(displaySize,th*titleRatio,shrink)+'px'
+  hdr.style.fontSize=mix(displaySize,th*mix(titleRatio,.114,ramp(t,2.88,3.10)),shrink)+'px'
   const captionLift=th*(-(compact?.186:iw<=780?.196:.214)*(1-ramp(t,.09,1.62))+.017*(1-text))
   hdr.style.transform='translateY('+captionLift+'px) scale('+(mix(.96,1,text))+')'
   hdr.style.filter=text>=1?'none':'blur('+(1-text)*10+'px)'
@@ -1949,9 +2349,9 @@ function render(now){
  show(el('back'),ramp(t,.15,2.5)*(1-ramp(t,17.5,20)))
  show(win,0)
  renderReel(t,now)
- if(t>=featureAt+3.4&&!camera.hasAttribute('data-sleep'))camera.setAttribute('data-sleep','')
+ if(t>=featureAt+3.7&&!camera.hasAttribute('data-sleep'))camera.setAttribute('data-sleep','')
  exhibits(now,iw,ih)
- frameWidth=iw<=ih?.98*iw:Math.min(.96*iw,ih*1.49);frameHeight=frameWidth*23/43
+ frameWidth=shotBounds?.sw||iw;frameHeight=frameWidth/1.7
  sampleAndCharts(now,iw,ih,frameWidth,frameHeight)
  renderMCP(t+62)
  const done=ramp(t,114.18,117.55)
@@ -2004,6 +2404,7 @@ function pageSleep(){
  pausedAt=performance.now()
  document.documentElement.classList.add('pageAsleep')
  pauseReel()
+ feedAtlas(false)
  stop()
  
  cancelAnimationFrame(frameHandle);frameHandle=0
@@ -2020,7 +2421,7 @@ function pageResume(){
   pausedAt=null
  }
  document.documentElement.classList.remove('pageAsleep')
- if(reelFrame&&t<featureAt&&!reduce)runMovie(reelFrame)
+ if(viewing&&!reduce)goFrame(viewing,viewing.seconds)
  previous=now
  invalidate()
 }
@@ -2034,8 +2435,9 @@ function liveDrawing(){
  const at=t-featureAt
  if(t>storyStart&&t<end)return true
  if(at>0&&at<meltEnd)return true
+ if(feeding&&wallFilm.readyState>=2&&!wallFilm.paused)return true
  if(at>73.04&&at<85.05&&weave&&!weaveFailed)return true
- return t<3.3 
+ return t<handoff||t>=launchTime&&t<11.9
 }
 // Bypass the editor, page chrome, chapter positioning and all nonparticipating
 // scenes while only the current illustration or video texture is changing.
@@ -2065,21 +2467,22 @@ function tick(now){
  surfaceDirty=false
  if(changed){
  if(auto){
-  const rate=t>=1.62&&t<featureAt?reelRate(t):t>=storyStop&&t<storyFinish?reading.rate:t>featureAt+3.7&&t<featureAt+18.5?.63:t>=featureAt+22.31&&t<featureAt+31.75?.54:1
+  const rate=t>=peekTime&&t<featureAt?reelRate(t):t>=storyStop&&t<storyFinish?reading.rate:t>featureAt+3.7&&t<featureAt+18.5?.63:t>=featureAt+22.31&&t<featureAt+31.75?.54:1
   if(!(first&&t===0&&!reduce&&now-started<5530)){goal=t=Math.min(end,t+dt*rate);scrollTo(0,fraction(t)*duration())}
   if(t>=demoStop||t>=end)stop()
  }else{
   let delta=goal-t
   const inGallery=t>=featureAt+18.8&&t<=featureAt+38.5
-  const step=delta*(1-Math.exp(-dt*(inGallery?27:10)))
+  const inFilm=t<featureAt&&goal<featureAt&&Math.abs(delta)<12
+  const step=delta*(1-Math.exp(-dt*(inFilm?16:inGallery?26:12)))
   const railMove=t<storyStart&&!inGallery&&(t<3.3||t>17.8&&t<138.8)&&Math.abs(delta)<9
-  const next=railMove?Math.sign(step)*Math.min(Math.abs(step),dt*(t<3.3?2.24:4.6)):step
+  const next=inFilm?unbend(mix(stretch(t),stretch(goal),1-Math.exp(-dt*16)))-t:railMove?Math.sign(step)*Math.min(Math.abs(step),dt*(t<3.3?2.24:4.6)):step
   t=reduce||Math.abs(delta)<.00008?goal:t+next
  }
 
   render(now)
   loopNow=now
- }else if(fresh||(liveDrawing()&&now-loopNow>=(t>=featureAt+18.92&&t<featureAt+meltEnd?15:24))){
+ }else if(fresh||liveDrawing()){
   loopNow=now
   animateVisible(now)
  }
@@ -2089,10 +2492,10 @@ function tick(now){
 
 addEventListener('resize',retainFrame)
 for(const img of [markSource,sky,poster])img.addEventListener("load",()=>{invalidate()})
-const anchors={compose:2.22,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.25,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.53,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
+const anchors={peek:2.365,fly:2.685,dock:3.13,avatar:1.92,enter:8.78,compose:2.365,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.25,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.91,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
 function openScene(){
  const name=location.hash.slice(1)
- if(Object.hasOwn(anchors,name)){jump(anchors[name]);if(name==='unfold'&&!reduce){auto=true;demoStop=featureAt+39.85}if(name==='edit')demoStop=100.46;if((name==='edit'||name==='creative')&&!reduce)auto=true}
+ if(Object.hasOwn(anchors,name)){jump(anchors[name]);if(name==='avatar'&&!reduce){auto=true;demoStop=3.21}if(name==='unfold'&&!reduce){auto=true;demoStop=featureAt+39.85}if(name==='edit')demoStop=100.46;if((name==='edit'||name==='creative')&&!reduce)auto=true}
  else jump(0)
 }
 studioBoot.start(()=>{

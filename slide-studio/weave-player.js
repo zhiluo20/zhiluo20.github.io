@@ -29,8 +29,8 @@ function makeWeave(canvas){
   })
   canvas.addEventListener('pointerleave',()=>{target=[.5,.5]})
   return (ms,frozen)=>{
-    if(ms-last<1000/36)return
-    const ratio=Math.min(1.6,devicePixelRatio,1480/Math.max(1,canvas.clientWidth))
+    if(ms===last)return
+    const ratio=Math.min(1.5,devicePixelRatio,Math.sqrt(680000/Math.max(1,canvas.clientWidth*canvas.clientHeight)))
     const width=Math.max(2,Math.round(canvas.clientWidth*ratio)),height=Math.max(2,Math.round(canvas.clientHeight*ratio))
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height)}
     if(!frozen)elapsed+=Math.min(55,ms-last)*.001
