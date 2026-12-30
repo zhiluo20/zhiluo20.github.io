@@ -979,10 +979,7 @@ html:lang(en) .projectActions a{white-space:nowrap}
 
 #reel{position:absolute;inset:0;opacity:0;pointer-events:none;display:grid;place-items:center;isolation:isolate;overflow:hidden;--screen:min(96vw,149vh);background:radial-gradient(ellipse at 42% 58%,#231227 0,#08040d 58%,#040306)}
 #screenBay{position:relative;width:var(--screen);aspect-ratio:43/23;overflow:hidden;isolation:isolate;border-radius:clamp(8px,1.4vw,22px);box-shadow:0 10px 65px #04020675}
-#screenBay video,#screenBay img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
-#screenBay video{opacity:0;pointer-events:none}
-#screenBay video.ready{opacity:1}
-#screenBay video[hidden]{display:none}
+#screenBay img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
 #reelPoster{z-index:-1}
 #reelCaption{display:none;position:absolute;inset:auto 6% calc(50% + 34vw);text-align:center}
 #reelTitle{font-size:min(7.4vw,5vh);line-height:1.17;letter-spacing:-.038em}
@@ -1010,7 +1007,7 @@ html:lang(en) .projectActions a{white-space:nowrap}
 #screenBay #dockArt{opacity:0;z-index:-1}
 #screenBay #reelPoster{z-index:-2}
 #screenBay{isolation:isolate}
-#venue,#screenBay.roomMedia #scrub,#screenBay.roomMedia video{inset:auto;left:50%;top:50%;width:var(--rig-width);height:var(--rig-height);transform:translate(-50%,-50%)}
+#venue,#screenBay.roomMedia #scrub{inset:auto;left:50%;top:50%;width:var(--rig-width);height:var(--rig-height);transform:translate(-50%,-50%)}
 #venue{opacity:0;overflow:hidden}
 #venueLayer{object-fit:fill}
 #projection{position:absolute;z-index:3;width:1600px;height:900px;left:0;top:0;transform-origin:0 0;pointer-events:none;opacity:0;background:#21142c;overflow:hidden}
@@ -1018,7 +1015,6 @@ html:lang(en) .projectActions a{white-space:nowrap}
 #peekMask{position:absolute;inset:0;opacity:0;z-index:6;pointer-events:none}
 #avatar{position:absolute;top:0;left:0;transform-origin:50% 50%;width:208px;height:208px;pointer-events:none}
 #intro{z-index:4}
-#wallFilm{position:fixed;pointer-events:none;left:50%;top:50%;width:1px;height:1px;opacity:.01;z-index:-1}
 #sampleDeck .skyPlane,#studioStory .skyPlane{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
 #studioStory .skyPlane{z-index:-2}
 #sampleDeck .skyPlane{transform-origin:50% 0;transform:scale(calc(1 + var(--night) * .57))}
@@ -1046,3 +1042,14 @@ html:lang(en) .projectActions a{white-space:nowrap}
 #gallery.unified #mosaicScreen{display:block}
 #gallery.unified #tiles button{background:none}
 #gallery.unified #tiles button::before,#gallery.unified #tiles button canvas{display:none}
+
+#screenBay #glassPane,#screenBay #promptPen{
+ position:absolute;inset:0;width:100%;height:100%;pointer-events:none;object-fit:cover;
+ opacity:0;z-index:2
+}
+#screenBay #promptPen{z-index:3}
+#reel[data-clip="1"] #screenBay{background:radial-gradient(ellipse at 40% 40%,#a5487e,#361339 55%,#080316)}
+#screenBay #walk3d{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--rig-width);height:var(--rig-height);pointer-events:none}
+#screenBay #walk3d[hidden]{display:none}
+#reel[data-clip="3"] #venue{overflow:hidden}
+#reel[data-clip="5"] #scrub{background:#0b0a11}
