@@ -24,7 +24,7 @@ function show(obj,f){
  }
 }
 // Follow the browser until the visitor picks a language for this site.
-const words={"Slide Studio · 下一代演示文稿是什么样的？":"Slide Studio · What’s next for presentations?","素材来源":"Asset credits","Slide Studio《余晖》":"Slide Studio · Afterglow","余晖 · 河畔灯光节":"Afterglow · Riverside Light Festival","向下滚动":"Scroll down","下一代演示文稿":"What’s next for","是什么样的？":"presentations?","AI 生成示例":"AI example","余晖河畔灯光节示例预览":"Preview of Afterglow, a riverside light festival","《余晖》河畔灯光节":"Afterglow · Riverside Light Festival","含完整 AI 指令和四页讲稿":"Includes the full AI prompt and notes for all four slides in Chinese","下载 AI 生成示例":"Download the AI example","交互图表画廊":"Interactive chart gallery","交互图表":"Interactive charts","把数据做成会动的图表。":"Bring your data to life.","轻点图表看细节，现场回应提问。":"Tap a chart to answer questions as they come up.","浏览 26 种图表":"Explore 26 charts","创意中心":"Creative Center","把网页和动效放进演示文稿。":"Put live web pages and animations on your slides.","现场翻相册、点按钮，边讲边互动。":"Flip through photos or use a button as you present.","浏览创意素材":"Browse assets","9 件素材":"9 assets","创意中心素材来源":"Creative Center sources","动效、控件、照片，一处选用。":"Motion, controls and photos in one place.","切换 React Bits 相册预览":"Switch React Bits gallery previews","切换相册动效":"Try another gallery","切换日间与夜间":"Switch between day and night","试试昼夜开关":"Try the day and night switch","翻看下一张 Unsplash 照片":"Next Unsplash photo","纽约的城市天际线":"New York City skyline","佩特拉的砂岩立面":"Sandstone façade in Petra","纽约熨斗大厦":"Flatiron Building in New York","翻看摄影作品":"Next photo","查看素材署名":"See artist credits","素材作者与来源":"Creators and sources","背景动效预览":"Animated background preview","查看素材作者":"Meet the creator.","和使用许可":"Check the license.","在 Slide Studio 里可查看署名和原作链接。":"Slide Studio keeps the creator’s name and the link to the original with each asset.","在 React Bits 查看原作":"View on React Bits","许可":"License","←　返回创意中心":"← Back to Creative Center","流光织幕，使用 Slide Studio SDK 打包的实时光带":"Luminous Weave, a live animation built with the Slide Studio SDK","拨动滑块，编辑素材":"Slide to edit","冷暖":"Warmth","恢复默认光色":"Reset the color","恢复素材默认光色":"Reset the original color","实时调整流光织幕的冷暖":"Adjust the warmth of Luminous Weave","把代码做成可编辑的动效。":"Turn code into an editable animation.","在幻灯片上拖动滑块，实时调整光色。":"Drag the slider on the slide to change the light in real time.","下载当前动效":"Download this effect","开发文档":"Developer docs","下载 SDK":"Get the SDK","为你的 Agent Harness 接入 10 个演示工具":"Give your agent harness 10 presentation tools.","选择创作示例":"Choose a workflow","用 Codex 把一份大纲做成可编辑的演示文稿。":"Use Codex to turn an outline into editable slides.","在支持 MCP 的客户端里，用 DeepSeek 把数据做成图表。":"Use DeepSeek in an MCP client to turn data into charts.","查看 MCP 接入指南":"Read the MCP guide","下载 Slide Studio":"Download Slide Studio","继续下滑，了解 Slide Studio 的创作故事":"Scroll down for the story behind Slide Studio","我为什么做":"Why I built ","「意映工坊」":"Slide Studio","你好，我是罗志，":"Hi, I’m Zhi Luo, ","一名分子生物学家，也是一名 AI 工程师。":"a molecular biologist and AI engineer.","我想带你一起，一边静静欣赏落日，一边听听我的故事。":"Join me for a quiet sunset while I tell you my story.","做科研汇报时，我一直希望能有一张接得住现场提问的幻灯片。":"When I present my research, I’ve always wanted a slide that could keep up with questions from the audience.","比如，我刚讲到两组数据之间的差异，台下有人问：「这是大多数样本的共同变化，还是少数几个极端值拉高了平均数？」":"Say I’ve just shown a difference between two groups. Someone asks, “Did most samples change, or did a few outliers pull up the average?”","这时候，我希望只需要在折线图上轻轻一点，每个样本的原始数据就能在大家眼前逐一展开。":"I want to tap the line chart and let everyone see the raw data unfold, one sample at a time.","我能想象出这个画面，却未必知道该怎样制图、怎样设计动画。":"I could picture it, even if I didn’t know how to draw the chart or animate it.","后来我想，AI 都能写代码了，为什么我的想法还得等 PowerPoint 里多出一个按钮？":"Then it struck me. If AI can write code, why should I wait for PowerPoint to add a button for my idea?","如果我能把脑海中的画面用一句话描述给 AI，它就能帮我实现，该有多好！":"What if I could describe what I saw in my head in a single sentence and have AI build it?","又比如，到了年底，需要做一份年度项目汇报。":"Then there’s the annual project presentation.","明明手头已经有了一份详尽的文字报告，我却还要花上大把时间整理大纲、寻找素材、设计版式。":"I already had a detailed written report. Yet I still spent hours outlining the talk, finding visuals and laying out slides.","如果能直接把报告交给 AI，让它理解我的工作，挑选合适的素材，设计出一份有审美、有逻辑、还能让我随心修改的演示文稿，那该多省心啊！":"Imagine handing the report to an AI that understands my work, finds the right visuals and designs a clear, beautiful deck I can still edit any way I like.","带着这些想法，我用 Vibe Coding 做出了 Slide Studio。":"Those ideas led me to build Slide Studio through vibe coding.","我试着从一个问题出发：":"I started with a question.","如果演示文稿诞生在 AI 时代，":"If presentations were invented in the age of AI,","它应该是什么样子？":"what would they look like?","为此，我重新设计了演示文稿的底层架构，跳出传统 XML 文稿格式的框框，让每一页幻灯片都能直接运行代码。":"I redesigned how a presentation works under the hood. Moving beyond traditional XML documents meant every slide could run code directly.","复杂的动效、交互式数据可视化，甚至一个可以现场操作的产品原型，都能成为演示文稿的一部分。":"A slide can hold complex motion, an interactive data visualization or even a product prototype you can demo live.","你可以把想法告诉 AI，让它用代码实现，再亲手调整到满意为止。":"Describe your idea to AI, let it write the code, then fine-tune the result yourself until it feels right.","我给它取了个中文名字，叫「意映工坊」。":"I gave it a Chinese name, Yìyìng Gōngfáng.","「意映」，是把心中所想映成眼前所见。":"“Yìyìng” means turning what you imagine into something you can see.","「工坊」，是给你留一个可以动手尝试、反复打磨创意的地方。":"“Gōngfáng” means a workshop, a place to try things out and keep refining your ideas.","让好作品被看见，":"Celebrating the work ","也让创作者被看见":"and the people behind it","在制作 Slide Studio 的过程中，我接触到了许多令人惊艳的开源作品。":"While building Slide Studio, I came across some extraordinary open-source projects.","每当看到一个精妙的交互设计，或是一段漂亮的光影动画，我都会忍不住感叹，原来还可以这样做！":"A clever interaction or a beautiful play of light would stop me in my tracks. I didn’t know you could do that!","但我也时常在想，一件作品经过无数次分享和使用之后，还有多少人知道最初创造它的人是谁？":"But after a piece of work has been shared and reused countless times, how many people still know who made it?","因此，在整理和收录这些素材时，我逐一核对了原创设计师和作品出处，并通过专门设计的 Slide Studio SDK 素材协议，将创作者署名、作品来源和许可信息与素材绑定在一起。":"I checked the original designer and source of each asset. I designed the Slide Studio SDK asset format so the credit, source and license travel with the work.","我希望，哪怕一件作品辗转到了第十个人、第一百个人手里，最初创造它的人依然能够被看见。":"Whether you’re the tenth person to use something or the hundredth, I want you to see who created it.","这是我对原创设计师的一份敬意。":"That’s my way of thanking the original designers.","我也希望通过这样的方式，让素材的分享和使用更加规范，让普通人不必再花费大量时间四处寻找资源，还能在欣赏优秀作品的过程中，偶然遇见属于自己的创作灵感。":"I want sharing and reuse to feel straightforward. Instead of spending hours hunting down assets, you might find inspiration in someone else’s work.","为什么选择免费？":"Why make it free?","在 AI 时代，复刻一款软件的门槛或许会越来越低。":"As AI improves, it may get easier and easier to reproduce a piece of software.","但我真正想建立的，是一个围绕未来演示文稿的创作生态。":"What I want to build is a community of people shaping the future of presentations.","我期待有一天，一位设计师创作的粒子动效，被一位生物学老师用来讲解分子扩散，又被一位工程师用来展示产品原型。":"Imagine a designer’s particle animation helping a biology teacher explain molecular diffusion, then helping an engineer show a prototype.","素不相识、来自不同行业的人，因为一个小小的创意产生了联系，而他们都能找到最初的那位设计师。":"One small idea connects people in different fields who have never met. Each of them can find the designer who started it.","这才是我心中「意映工坊」最有意思的样子。":"That’s what excites me most about Slide Studio.","所以，我选择让 Slide Studio 对个人免费开放，包括个人商业演示。":"That’s why Slide Studio is free for individuals, including for their own commercial presentations.","我不希望收费成为大家尝试它、使用它，或参与这个生态的第一道门槛。":"I don’t want a price tag to stop anyone from trying it, using it or joining the community.","GitHub、赞助与合作":"GitHub, sponsorship and partnerships","GitHub 项目、赞助与合作":"GitHub projects, sponsorship and partnerships","GitHub 项目":"On GitHub","获取最新版本、模板与开发工具。":"Releases, templates and tools.","在 GitHub 查看 Slide Studio 发布与素材库":"View Slide Studio releases and assets on GitHub","在 GitHub 查看 Slide Studio SDK":"View the Slide Studio SDK on GitHub","赞助作者":"Sponsor Zhi","支持罗志继续开发 Slide Studio。":"Help Zhi keep building Slide Studio.","在爱发电赞助":"Sponsor on Afdian","寻求合作":"Partner with us","产品集成、内容共创与品牌合作。":"Integrations, creative projects and more.","联系团队":"Contact the team","支持与条款":"Help and policies","支持":"Support","隐私政策":"Privacy","用户协议":"Terms","重播图表动画":"Replay chart animation","关闭图表":"Close chart","移动指针或轻触图表，查看示例数据":"Hover or tap to explore the data","上一种图表":"Previous chart","下一种图表":"Next chart","回到开场":"Back to the opening","下载":"Download","自动播放":"Autoplay","重看演示":"Replay","请启用 JavaScript 观看演示。":"Enable JavaScript to watch the presentation.","开场":"Opening","余晖":"Afterglow","作者与许可":"Credits","创作故事":"Our story","项目与合作":"Community","暂停":"Pause","夕阳下沉，金色倒影随波摇曳":"The sun sinks. Gold ripples across the river.","落日缓缓沉入江心":"The sun slips into the river.","今夜，光在水面等你":"Tonight, light awaits you on the water.","河畔灯光节":"Riverside Light Festival","用 Slide Studio 意映工坊制作演示文稿。在幻灯片中展示交互图表、网页和动效，下载《余晖》示例与完整 AI 指令和四页讲稿。":"Create presentations with interactive charts, live web pages and animations. Explore Slide Studio and download the four-slide Afterglow example.","Slide Studio 意映工坊":"Slide Studio","下一代演示文稿是什么样的？":"What’s next for presentations?","柱形图":"Column","条形图":"Bar","折线图":"Line","面积图":"Area","饼图":"Pie","圆环图":"Doughnut","散点图":"Scatter","气泡图":"Bubble","组合图":"Combo","雷达图":"Radar","股价图":"Stock","曲面图":"Surface","矩形树图":"Treemap","旭日图":"Sunburst","直方图":"Histogram","帕累托图":"Pareto","箱形图":"Box plot","瀑布图":"Waterfall","漏斗图":"Funnel","填充地图":"Filled map","环形进度":"Radial gauge","玫瑰图":"Rose chart","发光峰峦":"Glowing ridges","3D 体素峰":"3D voxel peak","光晕象限":"Glow quadrant","河流光波":"Streamgraph"}
+const words={"画布":"Canvas","智能补全":"Autocomplete","AI 创作":"Creating","舞台":"Stage","观众席":"Audience","演讲者":"Presenter","Slide Studio · 下一代演示文稿是什么样的？":"Slide Studio · What’s next for presentations?","素材来源":"Asset credits","Slide Studio《余晖》":"Slide Studio · Afterglow","余晖 · 河畔灯光节":"Afterglow · Riverside Light Festival","向下滚动":"Scroll down","下一代演示文稿":"What’s next for","是什么样的？":"presentations?","AI 生成示例":"AI example","余晖河畔灯光节示例预览":"Preview of Afterglow, a riverside light festival","《余晖》河畔灯光节":"Afterglow · Riverside Light Festival","含完整 AI 指令和四页讲稿":"Includes the full AI prompt and notes for all four slides in Chinese","下载 AI 生成示例":"Download the AI example","交互图表画廊":"Interactive chart gallery","交互图表":"Interactive charts","把数据做成会动的图表。":"Bring your data to life.","轻点图表看细节，现场回应提问。":"Tap a chart to answer questions as they come up.","浏览 26 种图表":"Explore 26 charts","创意中心":"Creative Center","把网页和动效放进演示文稿。":"Put live web pages and animations on your slides.","现场翻相册、点按钮，边讲边互动。":"Flip through photos or use a button as you present.","浏览创意素材":"Browse assets","9 件素材":"9 assets","创意中心素材来源":"Creative Center sources","动效、控件、照片，一处选用。":"Motion, controls and photos in one place.","切换 React Bits 相册预览":"Switch React Bits gallery previews","切换相册动效":"Try another gallery","切换日间与夜间":"Switch between day and night","试试昼夜开关":"Try the day and night switch","翻看下一张 Unsplash 照片":"Next Unsplash photo","纽约的城市天际线":"New York City skyline","佩特拉的砂岩立面":"Sandstone façade in Petra","纽约熨斗大厦":"Flatiron Building in New York","翻看摄影作品":"Next photo","查看素材署名":"See artist credits","素材作者与来源":"Creators and sources","背景动效预览":"Animated background preview","查看素材作者":"Meet the creator.","和使用许可":"Check the license.","在 Slide Studio 里可查看署名和原作链接。":"Slide Studio keeps the creator’s name and the link to the original with each asset.","在 React Bits 查看原作":"View on React Bits","许可":"License","←　返回创意中心":"← Back to Creative Center","流光织幕，使用 Slide Studio SDK 打包的实时光带":"Luminous Weave, a live animation built with the Slide Studio SDK","拨动滑块，编辑素材":"Slide to edit","冷暖":"Warmth","恢复默认光色":"Reset the color","恢复素材默认光色":"Reset the original color","实时调整流光织幕的冷暖":"Adjust the warmth of Luminous Weave","把代码做成可编辑的动效。":"Turn code into an editable animation.","在幻灯片上拖动滑块，实时调整光色。":"Drag the slider on the slide to change the light in real time.","下载当前动效":"Download this effect","开发文档":"Developer docs","下载 SDK":"Get the SDK","为你的 Agent Harness 接入 10 个演示工具":"Give your agent harness 10 presentation tools.","选择创作示例":"Choose a workflow","用 Codex 把一份大纲做成可编辑的演示文稿。":"Use Codex to turn an outline into editable slides.","在支持 MCP 的客户端里，用 DeepSeek 把数据做成图表。":"Use DeepSeek in an MCP client to turn data into charts.","查看 MCP 接入指南":"Read the MCP guide","下载 Slide Studio":"Download Slide Studio","继续下滑，了解 Slide Studio 的创作故事":"Scroll down for the story behind Slide Studio","我为什么做":"Why I built ","「意映工坊」":"Slide Studio","你好，我是罗志，":"Hi, I’m Zhi Luo, ","一名分子生物学家，也是一名 AI 工程师。":"a molecular biologist and AI engineer.","我想带你一起，一边静静欣赏落日，一边听听我的故事。":"Join me for a quiet sunset while I tell you my story.","做科研汇报时，我一直希望能有一张接得住现场提问的幻灯片。":"When I present my research, I’ve always wanted a slide that could keep up with questions from the audience.","比如，我刚讲到两组数据之间的差异，台下有人问：「这是大多数样本的共同变化，还是少数几个极端值拉高了平均数？」":"Say I’ve just shown a difference between two groups. Someone asks, “Did most samples change, or did a few outliers pull up the average?”","这时候，我希望只需要在折线图上轻轻一点，每个样本的原始数据就能在大家眼前逐一展开。":"I want to tap the line chart and let everyone see the raw data unfold, one sample at a time.","我能想象出这个画面，却未必知道该怎样制图、怎样设计动画。":"I could picture it, even if I didn’t know how to draw the chart or animate it.","后来我想，AI 都能写代码了，为什么我的想法还得等 PowerPoint 里多出一个按钮？":"Then it struck me. If AI can write code, why should I wait for PowerPoint to add a button for my idea?","如果我能把脑海中的画面用一句话描述给 AI，它就能帮我实现，该有多好！":"What if I could describe what I saw in my head in a single sentence and have AI build it?","又比如，到了年底，需要做一份年度项目汇报。":"Then there’s the annual project presentation.","明明手头已经有了一份详尽的文字报告，我却还要花上大把时间整理大纲、寻找素材、设计版式。":"I already had a detailed written report. Yet I still spent hours outlining the talk, finding visuals and laying out slides.","如果能直接把报告交给 AI，让它理解我的工作，挑选合适的素材，设计出一份有审美、有逻辑、还能让我随心修改的演示文稿，那该多省心啊！":"Imagine handing the report to an AI that understands my work, finds the right visuals and designs a clear, beautiful deck I can still edit any way I like.","带着这些想法，我用 Vibe Coding 做出了 Slide Studio。":"Those ideas led me to build Slide Studio through vibe coding.","我试着从一个问题出发：":"I started with a question.","如果演示文稿诞生在 AI 时代，":"If presentations were invented in the age of AI,","它应该是什么样子？":"what would they look like?","为此，我重新设计了演示文稿的底层架构，跳出传统 XML 文稿格式的框框，让每一页幻灯片都能直接运行代码。":"I redesigned how a presentation works under the hood. Moving beyond traditional XML documents meant every slide could run code directly.","复杂的动效、交互式数据可视化，甚至一个可以现场操作的产品原型，都能成为演示文稿的一部分。":"A slide can hold complex motion, an interactive data visualization or even a product prototype you can demo live.","你可以把想法告诉 AI，让它用代码实现，再亲手调整到满意为止。":"Describe your idea to AI, let it write the code, then fine-tune the result yourself until it feels right.","我给它取了个中文名字，叫「意映工坊」。":"I gave it a Chinese name, Yìyìng Gōngfáng.","「意映」，是把心中所想映成眼前所见。":"“Yìyìng” means turning what you imagine into something you can see.","「工坊」，是给你留一个可以动手尝试、反复打磨创意的地方。":"“Gōngfáng” means a workshop, a place to try things out and keep refining your ideas.","让好作品被看见，":"Celebrating the work ","也让创作者被看见":"and the people behind it","在制作 Slide Studio 的过程中，我接触到了许多令人惊艳的开源作品。":"While building Slide Studio, I came across some extraordinary open-source projects.","每当看到一个精妙的交互设计，或是一段漂亮的光影动画，我都会忍不住感叹，原来还可以这样做！":"A clever interaction or a beautiful play of light would stop me in my tracks. I didn’t know you could do that!","但我也时常在想，一件作品经过无数次分享和使用之后，还有多少人知道最初创造它的人是谁？":"But after a piece of work has been shared and reused countless times, how many people still know who made it?","因此，在整理和收录这些素材时，我逐一核对了原创设计师和作品出处，并通过专门设计的 Slide Studio SDK 素材协议，将创作者署名、作品来源和许可信息与素材绑定在一起。":"I checked the original designer and source of each asset. I designed the Slide Studio SDK asset format so the credit, source and license travel with the work.","我希望，哪怕一件作品辗转到了第十个人、第一百个人手里，最初创造它的人依然能够被看见。":"Whether you’re the tenth person to use something or the hundredth, I want you to see who created it.","这是我对原创设计师的一份敬意。":"That’s my way of thanking the original designers.","我也希望通过这样的方式，让素材的分享和使用更加规范，让普通人不必再花费大量时间四处寻找资源，还能在欣赏优秀作品的过程中，偶然遇见属于自己的创作灵感。":"I want sharing and reuse to feel straightforward. Instead of spending hours hunting down assets, you might find inspiration in someone else’s work.","为什么选择免费？":"Why make it free?","在 AI 时代，复刻一款软件的门槛或许会越来越低。":"As AI improves, it may get easier and easier to reproduce a piece of software.","但我真正想建立的，是一个围绕未来演示文稿的创作生态。":"What I want to build is a community of people shaping the future of presentations.","我期待有一天，一位设计师创作的粒子动效，被一位生物学老师用来讲解分子扩散，又被一位工程师用来展示产品原型。":"Imagine a designer’s particle animation helping a biology teacher explain molecular diffusion, then helping an engineer show a prototype.","素不相识、来自不同行业的人，因为一个小小的创意产生了联系，而他们都能找到最初的那位设计师。":"One small idea connects people in different fields who have never met. Each of them can find the designer who started it.","这才是我心中「意映工坊」最有意思的样子。":"That’s what excites me most about Slide Studio.","所以，我选择让 Slide Studio 对个人免费开放，包括个人商业演示。":"That’s why Slide Studio is free for individuals, including for their own commercial presentations.","我不希望收费成为大家尝试它、使用它，或参与这个生态的第一道门槛。":"I don’t want a price tag to stop anyone from trying it, using it or joining the community.","GitHub、赞助与合作":"GitHub, sponsorship and partnerships","GitHub 项目、赞助与合作":"GitHub projects, sponsorship and partnerships","GitHub 项目":"On GitHub","获取最新版本、模板与开发工具。":"Releases, templates and tools.","在 GitHub 查看 Slide Studio 发布与素材库":"View Slide Studio releases and assets on GitHub","在 GitHub 查看 Slide Studio SDK":"View the Slide Studio SDK on GitHub","赞助作者":"Sponsor Zhi","支持罗志继续开发 Slide Studio。":"Help Zhi keep building Slide Studio.","在爱发电赞助":"Sponsor on Afdian","寻求合作":"Partner with us","产品集成、内容共创与品牌合作。":"Integrations, creative projects and more.","联系团队":"Contact the team","支持与条款":"Help and policies","支持":"Support","隐私政策":"Privacy","用户协议":"Terms","重播图表动画":"Replay chart animation","关闭图表":"Close chart","移动指针或轻触图表，查看示例数据":"Hover or tap to explore the data","上一种图表":"Previous chart","下一种图表":"Next chart","回到开场":"Back to the opening","下载":"Download","自动播放":"Autoplay","重看演示":"Replay","请启用 JavaScript 观看演示。":"Enable JavaScript to watch the presentation.","开场":"Opening","余晖":"Afterglow","作者与许可":"Credits","创作故事":"Our story","项目与合作":"Community","暂停":"Pause","夕阳下沉，金色倒影随波摇曳":"The sun sinks. Gold ripples across the river.","落日缓缓沉入江心":"The sun slips into the river.","今夜，光在水面等你":"Tonight, light awaits you on the water.","河畔灯光节":"Riverside Light Festival","用 Slide Studio 意映工坊制作演示文稿。在幻灯片中展示交互图表、网页和动效，下载《余晖》示例与完整 AI 指令和四页讲稿。":"Create presentations with interactive charts, live web pages and animations. Explore Slide Studio and download the four-slide Afterglow example.","Slide Studio 意映工坊":"Slide Studio","下一代演示文稿是什么样的？":"What’s next for presentations?","柱形图":"Column","条形图":"Bar","折线图":"Line","面积图":"Area","饼图":"Pie","圆环图":"Doughnut","散点图":"Scatter","气泡图":"Bubble","组合图":"Combo","雷达图":"Radar","股价图":"Stock","曲面图":"Surface","矩形树图":"Treemap","旭日图":"Sunburst","直方图":"Histogram","帕累托图":"Pareto","箱形图":"Box plot","瀑布图":"Waterfall","漏斗图":"Funnel","填充地图":"Filled map","环形进度":"Radial gauge","玫瑰图":"Rose chart","发光峰峦":"Glowing ridges","3D 体素峰":"3D voxel peak","光晕象限":"Glow quadrant","河流光波":"Streamgraph"}
 const languageInput=document.getElementById('language')
 const languageStorage='slide-studio-language'
 const locales=['auto','zh','en']
@@ -97,8 +97,160 @@ addEventListener('languagechange',()=>{if(selectedLanguage==='auto')setLanguage(
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
 const intro=el('intro'),win=el('window'),bg=el('sunset'),glow=bg.getContext('2d',{alpha:false}),sky=new Image()
 sky.src='media/afterglow.webp'
-const chapters=[[0,'开场'],[2,'余晖'],[19,'AI 生成示例'],[37.47,'交互图表'],[53.76,'创意中心'],[70.28,'素材来源'],[80.28,'作者与许可'],[91.3,'SDK'],[102.6,'MCP'],[114.6,'下载'],[122.95,'创作故事'],[134.55,'项目与合作']]
-const bookmarks=[0,3.9,23.25,41.5,57.87,75.75,85.86,93.78,108.45,118,125.15,138.8]
+// Only these cropped, muted showcase cuts are distributable. Each one
+// has its own lightweight poster, independent timeline and mobile encoding.
+const cuts=[
+ ['studio',1.62,3.8,11.95,'从一张画布开始','Start with a canvas','打开新文稿，遇见你的 AI 助手。','Meet your AI assistant as you open a new deck.'],
+ ['agent',3.8,6.0,11.70,'智能补全','AI autocomplete','说出你的想法，让 AI 补全创作指令。','Describe the idea. Let AI finish the prompt.'],
+ ['build',6.0,8.6,13.58,'从想法到幻灯片','From idea to slides','看 AI 把一场日落写进四页幻灯片。','Watch AI build a sunset across four slides.'],
+ ['stage',8.6,11.9,20.62,'走进舞台','On stage','跟着讲述的节奏，看余晖落入江心。','Watch the sun sink into the river as the story unfolds.'],
+ ['audience',11.9,14.6,17.04,'从观众席到讲台','From the audience','沿过道走上舞台，来到演讲者身边。','Follow the aisle to the lectern in one continuous shot.'],
+ ['presenter',14.6,18,20.2,'演讲者视角','Presenter view','查看讲稿、语音识别和 AI 复盘示例。','Follow the notes, live transcription and a sample AI review.']
+]
+const reel=el('reel'),screenBay=el('screenBay'),still=el('reelPoster'),playScene=el('playScene')
+const videoSize=innerWidth<=840||navigator.connection?.saveData?'m':'d'
+const players=new Map()
+let cutIndex=-1,cutLang='',reelFrame=null,previewTimer=0,lastPosition=-1
+function reelTime(index,at){
+ const [key,a,b,duration]=cuts[index]
+ return clamp((at-a)/(b-a))*duration
+}
+function cutAt(at){return cuts.findIndex(c=>at>=c[1]&&at<c[2])}
+function reelRate(at){
+ const shot=cuts[cutAt(at)]
+ return shot?(shot[2]-shot[1])/shot[3]:1
+}
+function clipURL(i){return 'media/tour/'+cuts[i][0]+'-'+videoSize+'.mp4'}
+function updateRetry(s,visible){
+ if(s!==reelFrame)return
+ playScene.hidden=!visible
+ playScene.lastElementChild.textContent=english?'Play demo':'播放演示'
+}
+function revealMovie(s){
+ if(s!==reelFrame||s.v.seeking||s.v.readyState<2)return
+ s.v.classList.add('ready')
+ if(!s.blocked)updateRetry(s,false)
+}
+function runMovie(s){
+ if(!s||s!==reelFrame||document.hidden||!s.v.paused||s.starting||s.blocked||t>=featureAt)return
+ s.starting=true
+ s.v.muted=true
+ const p=s.v.play()
+ if(p)p.catch(err=>{
+  if(s!==reelFrame||err.name==='AbortError')return
+  s.blocked=true;updateRetry(s,true)
+ }).finally(()=>{s.starting=false})
+ else s.starting=false
+}
+function makePlayer(i){
+ if(players.has(i))return players.get(i)
+ const v=document.createElement('video')
+ v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','')
+ v.setAttribute('muted','');v.muted=true;v.defaultMuted=true
+ v.preload='metadata';v.hidden=true
+ v.disablePictureInPicture=true;v.disableRemotePlayback=true
+ v.setAttribute('controlslist','nodownload noremoteplayback')
+ const s={i,v,blocked:false,starting:false,wanted:0,ready:false}
+ const seek=()=>{
+  if(s!==reelFrame||!Number.isFinite(v.duration)||v.seeking||v.error)return
+  const target=Math.min(s.wanted,v.duration-.065)
+  if(Math.abs(v.currentTime-target)>.085){v.currentTime=target;return}
+  revealMovie(s)
+ }
+ s.seek=seek
+ v.onloadedmetadata=seek
+ v.onloadeddata=()=>{if(s===reelFrame){revealMovie(s);invalidate()}}
+ v.oncanplay=()=>{if(s===reelFrame){revealMovie(s);if(auto)runMovie(s)}}
+ v.onplaying=()=>{s.blocked=false;revealMovie(s)}
+ v.onseeked=()=>{if(s===reelFrame){if(!auto&&v.paused&&Math.abs(v.currentTime-s.wanted)>.14)seek();else revealMovie(s)}}
+ v.onerror=()=>{if(s===reelFrame){s.blocked=true;updateRetry(s,true)}}
+ v.onended=()=>{if(!auto&&s===reelFrame)updateRetry(s,true)}
+ v.onwaiting=()=>{clearTimeout(s.waitTimer);s.waitTimer=setTimeout(()=>{if(s===reelFrame&&v.readyState<2)updateRetry(s,true)},3000)}
+ v.src=clipURL(i)
+ screenBay.insertBefore(v,playScene);players.set(i,s)
+ return s
+}
+function discardPlayer(s){
+ clearTimeout(s.waitTimer);s.v.pause();s.v.onwaiting=s.v.onloadeddata=s.v.onloadedmetadata=s.v.onplaying=s.v.oncanplay=s.v.onseeked=s.v.onended=s.v.onerror=null
+ s.v.removeAttribute('src');s.v.load();s.v.remove()
+ players.delete(s.i)
+}
+function releaseReel(){
+ clearTimeout(previewTimer)
+ if(reelFrame){reelFrame.v.pause();reelFrame.v.hidden=true}
+ reelFrame=null;cutIndex=-1;lastPosition=-1;cutLang=''
+ for(const s of players.values())discardPlayer(s)
+ playScene.hidden=true;reel.style.opacity='0';reel.inert=true
+}
+function pauseReel(){
+ clearTimeout(previewTimer)
+ for(const s of players.values())s.v.pause()
+}
+playScene.onclick=()=>{
+ const s=reelFrame
+ if(!s)return
+ stop();s.blocked=false;updateRetry(s,false)
+ if(s.v.error){s.v.src=clipURL(s.i);s.v.load()}
+ if(s.v.ended){s.wanted=0;s.v.currentTime=0}
+ runMovie(s)
+}
+let posterPreload
+function renderReel(at,now){
+ if(at<1.62||at>=featureAt+3.7){
+  if(cutIndex!==-1||(at>=featureAt+3.7&&players.size))releaseReel()
+  if(!posterPreload&&at<1.62&&((now-started)>1800||at>.03)){
+   posterPreload=new Image();posterPreload.src='media/tour/studio.webp'
+  }
+  if(at>.45&&at<1.62&&!navigator.connection?.saveData)makePlayer(0)
+  return
+ }
+ const index=at>=featureAt?cuts.length-1:cutAt(at)
+ const cut=cuts[index],switched=index!==cutIndex
+ if(switched){
+  clearTimeout(previewTimer)
+  if(reelFrame){reelFrame.v.pause();reelFrame.v.hidden=true;reelFrame.v.classList.remove('ready')}
+  cutIndex=index;cutLang='';reel.dataset.clip=index
+  still.src='media/tour/'+cut[0]+'.webp'
+  reelFrame=makePlayer(index)
+  reelFrame.v.hidden=false;reelFrame.v.preload='auto'
+  reelFrame.blocked=false
+  updateRetry(reelFrame,false)
+  for(const s of players.values())if(Math.abs(index-s.i)>1)discardPlayer(s)
+ }
+ const s=reelFrame,v=s.v
+ const alpha=ramp(at,1.62,2.10)*(1-ramp(at,featureAt+1.45,featureAt+3.56))
+ reel.style.opacity=String(alpha);reel.inert=alpha<.5||at>=featureAt
+ reel.style.pointerEvents=reel.inert?'none':'auto'
+ if(cutLang!==document.documentElement.lang){
+  cutLang=document.documentElement.lang
+  const title=cut[english?5:4]
+  v.setAttribute('aria-label',title)
+  still.alt=title
+  el('reelTitle').textContent=title;el('reelLine').textContent=cut[english?7:6]
+  playScene.lastElementChild.textContent=english?'Play demo':'播放演示'
+ }
+ const target=reelTime(index,at)
+ s.wanted=target
+ if(at>=featureAt){
+   clearTimeout(previewTimer)
+   if(!v.paused)v.pause()
+   s.seek()
+ }else if(auto){
+   if(switched||Math.abs(v.currentTime-target)>.42)s.seek()
+   if(!v.ended||target<cut[3]-.25)runMovie(s)
+ }else if(switched||Math.abs(at-lastPosition)>.001){
+   if(!v.paused)v.pause()
+   s.seek()
+   clearTimeout(previewTimer)
+   if(!reduce)previewTimer=setTimeout(()=>runMovie(s),200)
+   else updateRetry(s,true)
+ }
+ if(!navigator.connection?.saveData&&index<cuts.length-1&&target>cut[3]*.71)makePlayer(index+1)
+ lastPosition=at
+}
+
+const chapters=[[0,'开场'],[1.91,'画布'],[3.8,'智能补全'],[6,'AI 创作'],[8.6,'舞台'],[11.9,'观众席'],[14.6,'演讲者'],[19,'AI 生成示例'],[37.47,'交互图表'],[53.76,'创意中心'],[70.28,'素材来源'],[80.28,'作者与许可'],[91.3,'SDK'],[102.6,'MCP'],[114.6,'下载'],[122.95,'创作故事'],[134.55,'项目与合作']]
+const bookmarks=[0,2.25,4.42,6.88,9.35,12.7,15.7,23.25,41.5,57.87,75.75,85.86,93.78,108.45,118,125.15,138.8]
 let demoStop=Infinity
 const end=138.8,play=el('play'),home=el('home')
 const headerActions=[home,el('get')]
@@ -110,8 +262,11 @@ const chartIn=40.31,chartOut=49.75,span=2.81
 const saved=chartOut-chartIn-span
 const positionOf=at=>at<=chartIn?at:at>=chartOut?at-saved:chartIn+span*(at-chartIn)/(chartOut-chartIn)
 const timeOf=pos=>pos<=chartIn?pos:pos>=chartIn+span?pos+saved:chartIn+(pos-chartIn)*(chartOut-chartIn)/span
-const baseFraction=at=>positionOf(at)/positionOf(end)
-const baseFromScroll=f=>{const value=timeOf(f*positionOf(end));return value}
+// The first chapter uses one continuous track for the six video excerpts.
+const stretch=v=>v+clamp((v-1.62)/16.38)*21.62
+const unbend=v=>v<1.62?v:v<39.62?1.62+(v-1.62)*(16.38/38):v-21.62
+const baseFraction=at=>stretch(positionOf(at))/stretch(positionOf(end))
+const baseFromScroll=f=>timeOf(unbend(f*stretch(positionOf(end))))
 let reading=null
 function fraction(at){
  if(!reading)return baseFraction(at)
@@ -450,7 +605,10 @@ function exhibits(now,iw,ih){
  }
 }
 
-function stop(){if(auto)invalidate();demoStop=Infinity;auto=false}
+function stop(){
+ if(auto){invalidate();pauseReel()}
+ demoStop=Infinity;auto=false
+}
 function toggle(){resetSnap();if(auto){stop();return}if(t>=end-.1)jump(0);auto=true;invalidate()}
 play.onclick=toggle;home.onclick=el('again').onclick=()=>jump(0)
 function scrollClosing(at){
@@ -480,7 +638,7 @@ el('moreStudio').onclick=()=>{resetSnap();pinStory(0)}
 el('visitCommunity').onclick=()=>{resetSnap();pinStory(storyCount)}
 let lastStoryPaint=-1,paintedSun=-1
 function sizeStory(){
- const ih=innerHeight,prelude=Math.round(21.97*ih*baseFraction(storyStart))
+ const ih=innerHeight,prelude=Math.round(25.65*ih*baseFraction(storyStart))
  const top=prelude+ih
  const bottom=top+Math.round(ih*readTime*.077),last=bottom+ih
  reading={prelude,top,bottom,last,ih,rate:6.5/readTime}
@@ -631,7 +789,7 @@ addEventListener('keydown',e=>{
  if(!e.repeat)changeSentence(dir)
 })
 
-el('scroll').onclick=()=>scrollClosing(3.9)
+el('scroll').onclick=()=>scrollClosing(2.32)
 addEventListener('scroll',()=>{if(innerHeight!==heightOnScroll){retainFrame();return}if(!auto){goal=userPosition(fromScroll(clamp(scrollY/duration())));if(goal>1.45)first=false;invalidate()}},{passive:true})
 for(const type of ['wheel','touchstart','pointerdown'])addEventListener(type,e=>{if(type==='wheel'||!e.target.closest('button,a,input'))stop()},{passive:true})
 addEventListener('keydown',e=>{
@@ -1358,11 +1516,11 @@ function sampleArtAt(now,sec,width,height){
 function sampleAndCharts(now,iw,ih,sw,sh){
  const sec=t-featureAt,cam=el('camera')
  const live=sec>0&&sec<22.31,into=ramp(sec,0,3.7),out=ramp(sec,18.2,22.35)
- const userPreview=false
+ const userPreview=true
  if(live){
-  const fromX=userPreview?iw*.5+(.19453-.5)*sw:iw*.5
-  const fromY=userPreview?ih*.5+((352/1664-.4695)*1.105)*sh:ih*.5
-  const fromW=userPreview?sw*(560/2560):sw
+  const fromX=iw*.5-.282*sw
+  const fromY=ih*.5-.292*sh
+  const fromW=sw*.201
   const f=reduce?1:into
   // Cover the same 16:9 rectangle as the presenter until it is fully opaque.
   // Only then let the landscape extend to the longer viewport edge.
@@ -1738,7 +1896,7 @@ function render(now){
  const chrome=ramp(L,3.7,5.26)
  if(t<3.3){
   texture(reduce?0:seconds)
-  const shrink=ramp(t,.06,2.28),alpha=1-ramp(t,1.66,2.68)
+  const shrink=ramp(t,.06,2.28),alpha=1-ramp(t,1.40,2.05)
   show(intro,alpha)
   const tw=mix(iw,w,shrink),th=mix(ih,w*9/16,shrink)
   intro.style.width=tw+'px';intro.style.height=th+'px'
@@ -1757,11 +1915,11 @@ function render(now){
   bg.style.maskImage=L>=4.93?'none':'linear-gradient(0deg,#000 '+(ramp(L,1.32,4.93)*155-50)+'%,transparent '+(ramp(L,1.32,4.93)*155+24)+'%)'
  }else show(intro,0)
  show(el('back'),ramp(t,.15,2.5)*(1-ramp(t,17.5,20)))
- if(t>1.52&&t<featureAt+1.63)paintFilm(now,seconds)
- show(win,ramp(t,1.52,2.62)*(1-ramp(t,19.16,21.31)))
+ show(win,0)
+ renderReel(t,now)
  if(t>=featureAt+3.4&&!camera.hasAttribute('data-sleep'))camera.setAttribute('data-sleep','')
  exhibits(now,iw,ih)
- frameWidth=w;frameHeight=w*9/16
+ frameWidth=iw<=ih?.98*iw:Math.min(.96*iw,ih*1.49);frameHeight=frameWidth*23/43
  sampleAndCharts(now,iw,ih,frameWidth,frameHeight)
  renderMCP(t+62)
  const done=ramp(t,114.18,117.55)
@@ -1812,6 +1970,7 @@ function pageSleep(){
  if(pausedAt!==null)return
  pausedAt=performance.now()
  document.documentElement.classList.add('pageAsleep')
+ pauseReel()
  stop()
  
  cancelAnimationFrame(frameHandle);frameHandle=0
@@ -1828,6 +1987,7 @@ function pageResume(){
   pausedAt=null
  }
  document.documentElement.classList.remove('pageAsleep')
+ if(reelFrame&&t<featureAt&&!reduce)runMovie(reelFrame)
  previous=now
  invalidate()
 }
@@ -1842,7 +2002,7 @@ function liveDrawing(){
  if(t>storyStart&&t<end)return true
  if(at>0&&at<meltEnd)return true
  if(at>73.04&&at<85.05&&weave&&!weaveFailed)return true
- return t<featureAt+.14 
+ return t<3.3 
 }
 // Bypass the editor, page chrome, chapter positioning and all nonparticipating
 // scenes while only the current illustration or video texture is changing.
@@ -1872,7 +2032,7 @@ function tick(now){
  surfaceDirty=false
  if(changed){
  if(auto){
-  const rate=t>=storyStop&&t<storyFinish?reading.rate:t>featureAt+3.7&&t<featureAt+18.5?.63:t>=featureAt+22.31&&t<featureAt+31.75?.54:1
+  const rate=t>=1.62&&t<featureAt?reelRate(t):t>=storyStop&&t<storyFinish?reading.rate:t>featureAt+3.7&&t<featureAt+18.5?.63:t>=featureAt+22.31&&t<featureAt+31.75?.54:1
   if(!(first&&t===0&&!reduce&&now-started<5530)){goal=t=Math.min(end,t+dt*rate);scrollTo(0,fraction(t)*duration())}
   if(t>=demoStop||t>=end)stop()
  }else{
@@ -1896,7 +2056,7 @@ function tick(now){
 
 addEventListener('resize',retainFrame)
 for(const img of [markSource,sky,poster])img.addEventListener("load",()=>{invalidate()})
-const anchors={morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:4,sunset:6,river:11.2,twilight:14.4,city:17.4,night:17.4,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
+const anchors={compose:2.22,input:4.54,ask:5.55,fold:6.01,generated:7.35,stage:9.75,corner:12.7,walk:11.85,presenter:14.8,notes:15.18,voice:16.25,review:17.55,morph:51.6,docked:53.23,materialize:54.71,unfold:48.25,focus:19.83,sample:23.25,sample2:26.58,sample3:30.22,sample4:34.4,nightfall:38.15,charts:41.5,chart2:42.2,chart3:43.2,chart4:49.2,intro:0,result:8.26,sunset:9.16,river:9.9,twilight:10.53,city:11.49,night:11.49,wall:57.5,grid4:63,grid5:68.25,creative:54.5,sources:75.8,author:86,sdk:93.78,edit:93.65,mcp:108.45,agents:108.45,download:118,story:storyStop,storynight:130.5,community:138.8}
 function openScene(){
  const name=location.hash.slice(1)
  if(Object.hasOwn(anchors,name)){jump(anchors[name]);if(name==='unfold'&&!reduce){auto=true;demoStop=featureAt+39.85}if(name==='edit')demoStop=100.46;if((name==='edit'||name==='creative')&&!reduce)auto=true}
