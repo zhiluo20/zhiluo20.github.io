@@ -3365,7 +3365,7 @@ function scrollStory(now,lift){
  if(live){
   const textAt=(!auto&&goal>=storyStop&&goal<=storyFinish&&storyLock===goal)?clamp((goal-storyStop)/6.5):progress
   linesAt(textAt*readTime,lift,exit,now)
-  if(front>=firstWork-2&&front<=firstWork+6&&typeof window.drawOriginStory!=='function')useScript('origin-story.js?v=1')
+  if(front>=firstWork-2&&front<=firstWork+6&&typeof window.drawOriginStory!=='function')useScript('origin-story.js?v=2')
   if(typeof window.drawOriginStory==='function')window.drawOriginStory(now,front-firstWork)
   // Stretch the last amber light across the author and attribution chapters.
   const sun=frames(progress,[[0,.06],[.32,.93],[.63,1.91],[.84,2.98],[1,3.98]])[0]

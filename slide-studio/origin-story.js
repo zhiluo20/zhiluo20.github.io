@@ -381,10 +381,9 @@ void main() {
 }`]
 
 const area=el('makingCredit'),canvas=el('creditScene'),g=canvas.getContext('2d')
-const corner=el('infoCorner'),bubble=el('sourceGlass'),info=el('nativeInfo'),expand=el('openAttribution'),close=el('dismissAttribution')
-const silk=works[12],assetNumbers=[23,13,12]
+const assetNumbers=[23,13,12]
 const demo=document.createElement('canvas'),ink=demo.getContext('2d')
-let previous=-1,epoch=0,locale,choice=null,pop=0,switchTime=0,manualAt=0,off=0
+let previous=-1,epoch=0,locale,off=0
 let drawShader,shaderError=false,prior=-1,priorStart=0
 function buildEffects(){
  const plane=document.createElement('canvas')
@@ -427,20 +426,68 @@ function buildEffects(){
    return plane
  }
 }
-function localized(){
- locale=english
- const link=el('quoteLink')
- link.textContent=silk[2];link.href=silk[2]
- el('quoteTerms').textContent=(english?'License · ':'许可：')+'MIT + Commons Clause v1.0'
- el('quoteAuthor').textContent=(english?'Credit · ':'署名：')+silk[1]
- el('quoteHeading').textContent=english?'Inspiration & Sources':'本页灵感与来源'
- close.setAttribute('aria-label',english?'Close credits':'收起灵感来源')
- expand.setAttribute('aria-label',english?'View slide credits':'查看本页灵感与来源')
+const art=new Image()
+art.src='media/credit-lavender.jpg'
+art.onload=invalidate
+const player=el('sourceMovie'),clip=el('sourceClip')
+let began=false,blocked=false,ended=false,pausedAtHide=false,requestNo=0
+// The public movie is a muted derivative. Keep it out of the critical path.
+clip.muted=clip.defaultMuted=clip.playsInline=true
+clip.src='media/slide-credit.mp4'
+clip.addEventListener('loadeddata',invalidate)
+clip.addEventListener('ended',()=>{ended=true})
+function playClip(){
+ if(began||ended||blocked||document.hidden)return
+ began=true
+ const request=++requestNo
+ clip.play().catch(()=>{if(request===requestNo){began=false;blocked=true}})
 }
-function choose(open){choice=open;switchTime=performance.now();manualAt=pop;invalidate()}
-expand.onclick=()=>choose(true)
-close.onclick=()=>choose(false)
-corner.onkeydown=event=>{if(event.key==='Escape')choose(false)}
+function stopClip(){
+ requestNo++
+ clip.pause()
+ if(clip.readyState&&clip.currentTime)clip.currentTime=0
+ began=ended=blocked=pausedAtHide=false
+}
+function playhead(age){
+ if(reduce&&!began&&!ended&&!blocked&&clip.readyState>=2){clip.currentTime=3.28;ended=true}
+ if(age>=.55&&!reduce)playClip()
+ if(blocked&&!ended&&clip.readyState>=2){
+   const target=Math.min(3.31,Math.max(0,age-.55))
+   if(!clip.seeking&&Math.abs(target-clip.currentTime)>.035)clip.currentTime=target
+ }
+ return clip.readyState>=2?clip.currentTime:-1
+}
+player.onclick=()=>{stopClip();playClip();invalidate()}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+    pausedAtHide=began&&!ended
+    if(pausedAtHide){requestNo++;clip.pause();began=false}
+ }else if(pausedAtHide&&!player.hidden)playClip()
+})
+
+function movieTitle(){
+ locale=english
+ player.setAttribute('aria-label',english?'Replay slide credits for the background, font and photograph':'重播背景、字体与摄影作品的素材署名')
+}
+function setClip(age,small,alpha){
+ const pos=playhead(age)
+ if(pos<0||alpha<.002){player.hidden=true;return}
+ player.hidden=false
+ const zoom=reduce?1:ramp(pos,.08,1.36)
+ const W=mix(795,small?816:714,zoom)
+ const H=mix(795*1350/2520,small?693:484,zoom)
+ const visible=mix(1350,small?643:654,zoom)
+ const k=H/visible
+ const x=mix(1260,1440,zoom),y=mix(675,885,zoom)
+ player.style.opacity=alpha
+ player.style.width=(W/960*100)+'%'
+ player.style.height=(H/504*100)+'%'
+ player.style.borderRadius=Math.min(21,area.clientWidth*.03)+'px'
+ clip.style.width=(2520*k/W*100)+'%'
+ clip.style.height=(1350*k/H*100)+'%'
+ clip.style.transform='translate3d('+((W/2/k-x)/2520*100)+'%,'+((H/2/k-y)/1350*100)+'%,0)'
+}
+
 function frame(i,time,amount){
  if(amount<=0)return
  ink.save();ink.globalAlpha=amount
@@ -489,22 +536,54 @@ function beam(a,b,strength,age,tone){
  }
  g.restore()
 }
-function share(age,time,small){
- const open=ramp(age,.03,.98)
- const origin=[480,250],width=mix(small?752:592,274,open)
- for(const dir of [-1,1]){
-   const spread=ramp(age,.2,1.25),branch=ramp(age,.8,1.84)
-   const middle=[480+dir*244*spread,250+dir*21*Math.sin(time*.8)]
-   beam(origin,middle,spread,age,'#ffeaff')
-   for(const y of [-1,1]){
-     const end=[mix(middle[0],480+dir*380,branch),mix(middle[1],251+y*141+7*Math.sin(time+y+dir),branch)]
-     beam(middle,end,branch,age*.97,'#fff6ff')
-     tile(end[0],end[1],147*branch,dir*y*.10,branch)
-   }
-   tile(...middle,179*spread,dir*.04,spread)
- }
- tile(...origin,width,0,1,open<.24?'Silk':'')
+function printWork(x,y,width,tilt=0){
+ const height=width*538/816
+ g.save();g.translate(x,y);g.rotate(tilt)
+ g.shadowColor='#390e3985';g.shadowBlur=canvas.width*.035;g.shadowOffsetY=canvas.width*.014
+ rectPaint(g,-width/2,-height/2,width,height,width*.057,'#22101f')
+ g.shadowBlur=g.shadowOffsetY=0;g.clip()
+ if(art.complete&&art.naturalWidth)g.drawImage(art,-width/2,-height/2,width,height)
+ rectPaint(g,-width/2,-height/2,width,height,width*.057,null,'#fff7eeac',Math.max(2,width*.006))
+ g.restore()
 }
+function recipient(x,y,r,arrival,age){
+ if(arrival<=0)return
+ g.save()
+ g.translate(x,y);g.scale(arrival,arrival);g.globalAlpha*=arrival
+ const pulse=(age*.39)%1
+ const glass=g.createLinearGradient(-r,-r,r,r)
+ glass.addColorStop(0,'#fff9f4ca');glass.addColorStop(.23,'#fbc7f07a');glass.addColorStop(.57,'#71365d83');glass.addColorStop(1,'#230e3760')
+ g.shadowColor='#57165899';g.shadowBlur=r*.75
+ circlePaint(g,0,0,r,glass);g.lineWidth=1.9;g.strokeStyle='#fff0ffdd';g.stroke()
+ g.shadowBlur=0
+ circlePaint(g,0,-r*.23,r*.249,'#fffffff5')
+ g.beginPath();g.ellipse(0,r*.47,r*.46,r*.36,0,Math.PI,Math.PI*2)
+ g.quadraticCurveTo(0,r*.62,-r*.46,r*.47);g.fillStyle='white';g.fill()
+ g.globalAlpha*=.73*(1-pulse)
+ g.beginPath();g.arc(0,0,r*(1.03+.55*pulse),0,Math.PI*2);g.lineWidth=1.55;g.strokeStyle='white';g.stroke()
+ g.restore()
+}
+function share(age,time,small){
+ const open=ramp(age,.16,1.23),width=mix(small?568:512,small?383:365,open)
+ const cx=480,cy=249+(reduce?0:Math.sin(age*1.3)*4)
+ const members=[]
+ for(const dir of [-1,1]){
+  const lag=dir<0?0:.175
+  const first=ramp(age,.18+lag,1.04+lag)
+  const centre=[cx+dir*280*first,cy+(reduce?0:dir*9*Math.sin(time*.83))]
+  beam([cx,cy],centre,first,age+lag,'#fff5e6')
+  for(const side of [-1,1]){
+    const delay=lag+(side>0?.35:0),p=ramp(age,.63+delay,1.65+delay)
+    const end=[mix(centre[0],cx+dir*400,p),mix(centre[1],cy+side*131+(reduce?0:6*Math.sin(time+side+dir)),p)]
+    beam(centre,end,p,age+1-delay,'#fff6ff')
+    members.push([...end,side===dir?38:33,p,age+1-delay])
+  }
+  members.push([...centre,50,first,age+lag])
+ }
+ for(const args of members)recipient(...args)
+ printWork(cx,cy,width)
+}
+
 const sparks=(()=>{
  let seed=6513
  const rnd=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
@@ -518,7 +597,7 @@ const sparks=(()=>{
 })()
 function bind(time,age){
  const parent=g.globalAlpha,enter=ramp(age,.05,1.1)
- const x=mix(480,695,enter),size=mix(280,436,enter)
+ const x=mix(480,695,enter),size=mix(innerWidth/innerHeight<.8?383:365,426,enter)
  g.save();g.globalAlpha*=enter
  const hubX=175,hubY=247
  const cloud=g.createRadialGradient(hubX,hubY,28,hubX,hubY,180)
@@ -541,7 +620,7 @@ function bind(time,age){
  g.shadowColor='#4e0a68';g.shadowBlur=13
  label(g,'Slide Studio SDK',175,388,30,620,'#fff','center')
  g.restore()
- tile(x,247,size)
+ printWork(x,247,size)
  const types=english?['Author','Source','License']:['署名','来源','许可']
  for(let i=0;i<3;i++){
   const k=ramp(age,1.08+.5*i,1.97+.5*i)
@@ -554,60 +633,10 @@ function bind(time,age){
   g.restore()
  }
 }
-function revealInfo(now,age,small,opacity){
- const focus=ramp(age,.97,2.03)
- const w=mix(766,small?913:855,focus),h=mix(450,small?474:450,focus)
- const scale=mix(766/1014,small?2.52:2.24,focus)
- const bx=mix(860,1152,focus),by=mix(318,428,focus)
- const sx=480-scale*bx,sy=249-scale*by
- g.save()
- g.shadowColor='#20052b99';g.shadowBlur=canvas.width*.035;g.shadowOffsetY=canvas.width*.018
- rectPaint(g,480-w/2,249-h/2,w,h,26,'#192337')
- g.shadowBlur=0;g.shadowOffsetY=0;g.clip()
- g.translate(sx,sy);g.scale(scale,scale)
- editorChrome(g,2.95,now)
- g.drawImage(demo,581,112,731,411)
- bezel(g,395,124,120,67.5,7,()=>g.drawImage(demo,395,124,120,67.5))
- rectPaint(g,393.75,122.7,122.6,70.2,8,null,'#398cff',1.6)
- label(g,'01',374,129,8.9,580);label(g,'Silk',395,203,8.1)
- moreSlide(g,179)
- const pulse=ramp(age,1.35,1.92)*(1-ramp(age,2.12,2.5))
- if(pulse){
-   const r=14+10*ramp(age,1.35,2.28)
-   g.save();g.globalAlpha*=pulse
-   circlePaint(g,1287,498,r,'#ff9bea4f');g.strokeStyle='#ffdaff';g.lineWidth=1.2;g.stroke()
-   g.restore()
- }
- g.restore()
- rectPaint(g,480-w/2,249-h/2,w,h,26,null,'#ffffff57',1.6)
- const desired=choice===null?ramp(age,2.13,2.49):mix(manualAt,Number(choice),ramp((now-switchTime)*.001,0,.33))
- pop=reduce?Number(choice!==false):desired
- const spring=pop+.055*Math.sin(pop*Math.PI)*pop
- const ratio=area.clientWidth/960
- const edgeX=sx+1300*scale,edgeY=sy+511*scale
- corner.hidden=false
- corner.style.opacity=opacity
- corner.style.transform='translate3d('+edgeX*ratio+'px,'+edgeY*ratio+'px,0) scale('+scale*ratio+')'
- const open=pop>.5
- const transfer=document.activeElement===(open?expand:close)
- info.hidden=pop<.5;expand.hidden=open
- expand.setAttribute('aria-expanded',String(open))
- expand.style.opacity=1-ramp(pop,0,.28)
- info.style.opacity=ramp(pop,.59,1)
- info.style.transformOrigin='bottom right'
- info.style.transform='scale('+(.92+.08*spring)+')'
- bubble.style.width=mix(26,296,spring)+'px'
- bubble.style.height=mix(26,info.offsetHeight||166,spring)+'px'
- bubble.style.borderRadius=mix(13,16,pop)+'px'
- bubble.style.background=pop<.01?'#0000008f':''
- if(transfer){
-   if(open)close.focus({preventScroll:true})
-   else expand.focus({preventScroll:true})
- }
-}
+
 function activeTrack(idx){return idx===0||idx===1?0:idx===2?1:idx===3?2:idx===4||idx===5?3:-1}
 function hide(){
- area.hidden=true;corner.hidden=true;previous=prior=-1;off=0
+ area.hidden=true;player.hidden=true;stopClip();previous=prior=-1;off=0
 }
 window.drawOriginStory=(now,idx)=>{
  const track=activeTrack(idx)
@@ -619,10 +648,10 @@ window.drawOriginStory=(now,idx)=>{
    if(a===0||reduce)hide()
    return
  }
- if(english!==locale)localized()
+ if(english!==locale)movieTitle()
  if(previous!==track||off){
    prior=off||previous===3?-1:previous;priorStart=epoch
-   previous=track;off=0;epoch=now;choice=null;pop=0
+   previous=track;off=0;epoch=now;stopClip()
  }
  if(area.hidden)area.hidden=false
  const width=area.clientWidth
@@ -634,7 +663,7 @@ window.drawOriginStory=(now,idx)=>{
  }
  const small=innerWidth/innerHeight<.8
  const time=reduce?4:now*.001,age=reduce?4:Math.max(0,(now-epoch)*.001)
- if(drawShader===undefined&&!shaderError){
+ if((track===0||prior===0)&&drawShader===undefined&&!shaderError){
   try{drawShader=buildEffects()}catch(error){shaderError=true;console.warn(error.message)}
  }
  g.setTransform(canvas.width/960,0,0,canvas.height/504,0,0)
@@ -646,7 +675,7 @@ window.drawOriginStory=(now,idx)=>{
    const cycle=local/duration
    const index=id===0?Math.floor(cycle)%3:2
    const blend=id===0&&!reduce?ramp(cycle%1,.717,1):0
-   frame(index,time,1)
+   if(id===0)frame(index,time,1)
    if(blend)frame((index+1)%3,time,blend)
    g.save();g.globalAlpha=alpha
    if(id===0){
@@ -654,10 +683,10 @@ window.drawOriginStory=(now,idx)=>{
      tile(480,248+(reduce?0:Math.sin(local*1.5)*6),small?752:592,0,1,tag)
    }else if(id===1)share(local,time,small)
    else if(id===2)bind(time,local)
-   else revealInfo(now,local,small,alpha)
+   else setClip(local,small,alpha)
    g.restore()
  }
- corner.hidden=track!==3||step<.001
+ player.hidden=track!==3||step<.001
  area.style.opacity='1'
  if(step<1)present(prior,Math.max(0,(now-priorStart)*.001),1-step)
  present(track,age,step)

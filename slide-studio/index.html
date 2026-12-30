@@ -60,7 +60,7 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
  const epoch=performance.now()
  const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches
  let lastProgress=epoch
- const sizes={styles:83869,code:255577,icon:506118,sky:151770}
+ const sizes={styles:82617,code:255577,icon:506118,sky:151770}
  const total=Object.values(sizes).reduce((a,b)=>a+b,0)
  const finished=new Set(),progress={},assets={keys:new Image()}
  const deep=!!location.hash&&location.hash!=='#intro'
@@ -160,11 +160,11 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
 </script>
 <link rel="preload" as="fetch" href="media/motion/portable.bin" crossorigin>
 <link rel="preload" as="font" href="media/fonts/studio-sans.woff2?v=2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="film.css?v=stories-1" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
+<link rel="stylesheet" href="film.css?v=credit-2" media="print" onload="this.media='all';studioBoot.update('styles')" onerror="studioBoot.fail()">
 <link rel="license" href="uiverse-LICENSE.txt" title="UIverse · Galahhad">
 <link rel="author" href="sources.txt" title="素材来源">
 <link rel="license" href="liquidgl-LICENSE.txt" title="liquidGL · NaughtyDuk">
-<script defer src="film.js?v=stories-1" onerror="studioBoot.fail()"></script>
+<script defer src="film.js?v=credit-2" onerror="studioBoot.fail()"></script>
 </head>
 <body>
 <div id="firstLight" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -392,24 +392,7 @@ html.preparing body>:not(#firstLight){visibility:hidden!important}
     <canvas id="storyRiver" width="1600" height="900" aria-hidden="true"></canvas>
     <div id="makingCredit" hidden>
       <canvas id="creditScene" width="960" height="504" aria-hidden="true"></canvas>
-      <div id="infoCorner">
-        <div id="sourceGlass" aria-hidden="true"></div>
-        <button id="openAttribution" type="button" aria-controls="nativeInfo" aria-expanded="false">i</button>
-        <div id="nativeInfo" hidden>
-          <div class="sourceTitle">
-           <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path d="M11 2Q12 10 19 11Q12 12 11 20Q10 12 3 11Q10 10 11 2M4 0Q4.3 4 8 4Q4.3 4.6 4 8Q3.6 4.6 0 4Q3.7 3.6 4 0M3 13Q3.5 16 6 16Q3.4 16.5 3 19Q2.7 16.5 0 16Q2.7 15.8 3 13"/></svg>
-           <b id="quoteHeading"></b>
-           <button id="dismissAttribution" type="button"><svg width="10" height="10" viewBox="0 0 12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
-          </div>
-          <div class="sourceAsset">
-           <div><svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M8 1 14 4.5V11.5L8 15 2 11.5V4.5ZM2 4.5 8 8 14 4.5M8 8V15"/></svg> React Bits</div>
-           <strong>Silk</strong>
-           <span id="quoteAuthor"></span>
-           <span id="quoteTerms"></span>
-           <a id="quoteLink" target="_blank" rel="noopener noreferrer"></a>
-          </div>
-        </div>
-      </div>
+      <button type="button" id="sourceMovie" hidden><video id="sourceClip" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback></video></button>
     </div>
     <article id="verses">
       <div class="verse lead" id="startLetter"><h2 id="storyTitle">我为什么做<span>「意映工坊」</span></h2><p>你好，我是罗志，<span>一名分子生物学家，也是一名 AI 工程师。</span></p><p class="invitation">我想带你一起，一边静静欣赏落日，一边听听我的故事。</p></div>

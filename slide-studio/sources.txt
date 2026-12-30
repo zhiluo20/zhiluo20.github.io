@@ -87,3 +87,8 @@ Variable WOFF2 subsets with proportional Latin quotation marks.
 https://github.com/google/fonts/tree/main/ofl/notosanssc
 https://github.com/google/fonts/tree/main/ofl/notoserifsc
 SIL Open Font License 1.1 · media/fonts/Sans-OFL.txt · media/fonts/Serif-OFL.txt
+
+创作者故事 · 素材署名实录 / Credits in the Slide Studio editor
+星雾 · LAVENDER — Tushti Sachdeva (Dribbble)
+龙藏体 — 龙藏体项目 / Long Cang (Google Fonts, SIL OFL 1.1)
+环形灯具摄影 / Circular light fixture — Kellen Riggin (Unsplash)
