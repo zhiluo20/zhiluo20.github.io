@@ -81,3 +81,9 @@ https://polyhaven.com/a/rough_linen
 3D device · MacBook Pro PROLED XDR 16 inch · Ranguel
 Web geometry adapted for the editing desk and lectern from the supplied model.
 Screen content and interaction rendered by Slide Studio.
+
+Web type · Noto Sans SC and Noto Serif SC
+Variable WOFF2 subsets with proportional Latin quotation marks.
+https://github.com/google/fonts/tree/main/ofl/notosanssc
+https://github.com/google/fonts/tree/main/ofl/notoserifsc
+SIL Open Font License 1.1 · media/fonts/Sans-OFL.txt · media/fonts/Serif-OFL.txt

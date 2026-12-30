@@ -570,7 +570,7 @@ function bezel(ctx,x,y,w,h,r,paint){
 }
 
 function label(ctx,text,x,y,size,weight=500,color='#fff',align='left'){
- ctx.font=weight+' '+size+'px -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif'
+ ctx.font=weight+' '+size+'px "Studio Text",-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif'
  ctx.textBaseline='middle';ctx.textAlign=align;ctx.fillStyle=color
  ctx.fillText(text,x,y)
 }
@@ -779,7 +779,7 @@ function drawBuild(at,ms,box){
 function lines(g,txt,x,y,w,lineHeight,size,weight,color){
  const en=english
  let row=''
- g.font=weight+' '+size+'px -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif'
+ g.font=weight+' '+size+'px "Studio Text",-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif'
  for(const next of (en?txt.split(' '):Array.from(txt))){
    const s=row+(row&&en?' ':'')+next
    if(g.measureText(s).width>w&&row){label(g,row,x,y,size,weight,color);row=next;y+=lineHeight}
@@ -3726,13 +3726,13 @@ function resultTitle(g,phase,strength=1){
    g.letterSpacing=tracking+'px'
    g.fillText(copy,x,y)
  }
- const song='"Songti SC","STSong","Noto Serif SC",serif'
+ const song='"Studio Song","Songti SC","STSong","Noto Serif SC",serif'
  g.textAlign='center'
  if(english){
   if(phase===0){
-   line('Afterglow',800,156,121,3,'Georgia,serif')
-   line('RIVERSIDE LIGHT FESTIVAL',800,255,24,5,'-apple-system,sans-serif')
-  }else line(tr(sampleWords[phase]),800,phase===3?280:194,phase===1?44:51,1.15,'Georgia,serif')
+   line('Afterglow',800,156,121,3,'"Studio Song",Georgia,serif')
+   line('RIVERSIDE LIGHT FESTIVAL',800,255,24,5,'"Studio Text",-apple-system,sans-serif')
+  }else line(tr(sampleWords[phase]),800,phase===3?280:194,phase===1?44:51,1.15,'"Studio Song",Georgia,serif')
  }else if(phase===0){
   line('余晖',818,151,143,35,song)
   line('河畔灯光节',807.5,268,29,15,song)
@@ -4099,7 +4099,7 @@ function drawPlot(canvas,type,clock,age,hover,big=false){
   }
  }
  if(tip){
-  g.font='600 13px -apple-system, sans-serif';g.textAlign='center';g.textBaseline='middle'
+  g.font='600 13px "Studio Text",-apple-system, sans-serif';g.textAlign='center';g.textBaseline='middle'
   const tw=g.measureText(tip.text).width+26
   const x=min(474-tw*.5,max(6+tw*.5,tip.x)),y=tip.y<48?tip.y+28:tip.y-28
   g.fillStyle='#101333ed';g.beginPath();g.roundRect(x-tw*.5,y-14,tw,28,8);g.fill()
@@ -4144,7 +4144,7 @@ function sampleArtAt(now,sec,width,height){
    if(!opacity)continue
    const font=Math.min(h*(index===3?.066:.055),w*(index===1?.054:.071))
    g.save();g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff7f1'
-   g.font='580 '+font+'px "Songti SC","STSong",serif'
+   g.font='580 '+font+'px "Studio Song","Songti SC","STSong",serif'
    g.letterSpacing=font*(english?.009:.115)+'px'
    g.shadowColor='rgba(32,4,41,.66)';g.shadowBlur=font*.28;g.shadowOffsetY=2
    g.globalAlpha=opacity
@@ -4153,7 +4153,7 @@ function sampleArtAt(now,sec,width,height){
    if(english){
      const words=tr(sampleWords[index]).split(' ')
      const size=Math.min(font*.95,w*.049)
-     g.font='500 '+size+'px Georgia,serif'
+     g.font='500 '+size+'px "Studio Song",Georgia,serif'
      const lines=['']
      for(const word of words){
        const str=(lines.at(-1)+' '+word).trim()
@@ -4745,7 +4745,19 @@ function replaceLogo(){
  for(const img of document.querySelectorAll('[data-logo],#openMark'))img.src=fullMark.src
 }
 fullMark.addEventListener('load',replaceLogo)
+async function loadStudioFaces(){
+ if(!document.fonts)return
+ const faces=['500 16px "Studio Text"', '500 16px "Studio Song"']
+ const loaded=await Promise.allSettled(faces.map(face=>document.fonts.load(face,'余晖')))
+ if(!loaded.some(v=>v.status==='fulfilled'&&v.value.length))return
+ // Canvas text is rasterized at draw time. Discard fallback glyphs once
+ // the same typefaces as the DOM become available, even on a cold visit.
+ previewCache.length=0;currentUI='';castKey='';roomIndex=-1
+ samplePage=-1;lastSample=-1;previousResult=-1;lastFrame=-1
+ invalidate()
+}
 studioBoot.start(()=>{
+ loadStudioFaces()
  for(const img of document.querySelectorAll('[data-logo]'))img.src=markSource.src
  replaceLogo()
  requestNotebook()
