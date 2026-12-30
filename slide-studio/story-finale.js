@@ -8,24 +8,10 @@ el('verses').before(surface)
 surface.hidden=true
 const c=surface.getContext('2d'),tau=2*Math.PI
 const movie=false
-const logo=el('openMark')
 const gradient=['#ffbedb','#fff1dc','#f3c7ff','#bfc5ff','#ff99df']
-const imageIDs=[1069,110,1039,1015,106,133]
-const images=imageIDs.map(id=>{
- const uri='media/drift/'+id+'.jpg'
- const wallPhoto=document.querySelector('#driftPlane img[src="'+uri+'"]')
- if(wallPhoto?.naturalWidth)return wallPhoto
- const im=new Image()
- im.decoding='async'
- im.onerror=()=>{im.onerror=null;im.src=uri+'?retry=1'}
- im.src=uri
- im.onload=()=>{if(reduce)invalidate()}
- return im
-})
-if(movie)window.warmEnding=()=>Promise.all(images.map(m=>m.decode()))
 let seed=13141
 function random(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
-const count=1330
+const count=1344
 const seeds=Array.from({length:count},()=>[random(),random(),random(),random(),random()])
 const sprites=gradient.map((color,i)=>{
  const canvas=document.createElement('canvas');canvas.width=canvas.height=48
@@ -82,7 +68,7 @@ function trace(paths){
     const d=total*(i+u)/count
     while(k+1<path.length&&start+path[k][2]<d)start+=path[k++][2]
     const [a,b,l]=path[k],t=(d-start)/l
-    const spread=(s>.9?21:4)*(v-.5)
+    const spread=(s>.9?18:3.5)*(v-.5)
     return [mix(a[0],b[0],t)+spread,mix(a[1],b[1],t)+spread*Math.sin(q*tau),(z-.5)*38]
  })
 }
@@ -100,123 +86,93 @@ const parcel=trace([poly(-128,15,-128,150,128,150,128,15,-128,15),line(-18,17,-1
  ...round(0,-86,292,42,9),curve([0,-108],[-105,-240],[-128,-99],[0,-108]),curve([0,-108],[105,-240],[128,-99],[0,-108])])
 const doors=trace([circle(0,-53,126,Math.PI,tau),line(-126,-53,-126,155),line(126,-53,126,155),line(-208,155,208,155),
  poly(-126,-53,-221,-93,-221,193,-126,155),poly(126,-53,221,-93,221,193,126,155)])
-const targets=[light,unlocked,windows,ring,ecosystem,ecosystem,radiance,parcel,doors]
-const points=new Float32Array(count*3),starts=new Float32Array(count*3)
-let state=-1,at=0,age=0,from=-1,priorAge=0
-function mixPoint(i,arr,sample,q){
- const offset=i*3
- for(let j=0;j<3;j++)points[offset+j]=mix(arr[offset+j],sample[j],q)
-}
-function halo(x,y,size,col){
- const mat=c.createRadialGradient(x,y,0,x,y,size)
- mat.addColorStop(0,col+'89');mat.addColorStop(.32,col+'4a');mat.addColorStop(1,col+'00')
- c.fillStyle=mat;c.fillRect(x-size,y-size,2*size,2*size)
-}
-function icon(x,y,width,a=1){
- if(!logo.complete||!logo.naturalWidth||width<1)return
- c.save();c.globalAlpha*=a
- halo(x,y,width*1.23,'#ed8ce9')
- c.shadowColor='#ffd2ee90';c.shadowBlur=surface.width*.028
- c.drawImage(logo,x-width/2,y-width/2,width,width);c.restore()
-}
-function beam(x1,y1,x2,y2,phase,alpha){
- c.save();c.globalAlpha*=alpha
- const route=curve([x1,y1],[mix(x1,x2,.45),y1-70],[mix(x1,x2,.55),y2+25],[x2,y2])
- c.beginPath()
- for(let j=0;j<=44;j++){const p=route(j/44);if(j)c.lineTo(...p);else c.moveTo(...p)}
- c.lineWidth=2;c.strokeStyle='#ffcef8a1';c.stroke()
- for(let j=0;j<4;j++){
-    const a=(phase+j*.25)%1
-    const [x,y]=route(a)
-    c.drawImage(sprites[j],x-18,y-18,36,36)
+// Each glyph is a collection of paths, with no text or raster icons.
+const half=tau/2
+const turnPath=(paths,cx=0,cy=0,k=1,angle=0)=>paths.map(path=>u=>{
+ const [x,y]=path(u)
+ return [cx+k*(x*Math.cos(angle)-y*Math.sin(angle)),cy+k*(x*Math.sin(angle)+y*Math.cos(angle))]
+})
+const box=(x=0,y=0,w=262,h=174,r=14)=>round(x,y,w,h,r)
+const pages=[...box(0,0,165,224,11),line(-52,-58,15,-58),line(-52,-20,52,-20),line(-52,15,52,15),line(-52,50,24,50)]
+const answer=[curve([-46,-57],[-45,-122],[52,-120],[53,-62]),curve([53,-62],[53,-8],[0,-26],[0,34]),circle(0,77,7)]
+const picture=[...box(),circle(51,-41,20),poly(-130,52,-55,-27,8,35,38,0,125,80)]
+const chip=[...box(0,0,177,177,20),star(0,0,51,58)]
+for(const i of [-56,-18,18,56]){
+ for(const dir of [-1,1]){
+   chip.push(line(i,dir*90,i,dir*118),line(90*dir,i,118*dir,i))
  }
- c.restore()
 }
-function photo(im,x,y,w,a){
- if(!im.complete||!im.naturalWidth)return
- c.save();c.translate(x,y);c.rotate(a)
- const h=w*.66
- c.shadowColor='#44134688';c.shadowBlur=surface.width*.022
- rectPaint(c,-w/2,-h/2,w,h,w*.105,'#e8d5ff')
- c.clip();c.shadowBlur=0
- c.drawImage(im,-w/2,-h/2,w,h)
- rectPaint(c,-w/2,-h/2,w,h,w*.105,null,'#ffffffe0',2);c.restore()
+const helix=[u=>[63*Math.sin(2*tau*u),248*u-124],u=>[-63*Math.sin(2*tau*u),248*u-124]]
+for(let j=1;j<20;j++){
+ const width=57*Math.sin(2*tau*j/20)
+ if(Math.abs(width)>1)helix.push(line(-width,j*12.4-124,width,j*12.4-124))
 }
-function trail(k,t,v){
- c.save();c.globalAlpha*=v
- if(k===0){
-   for(let i=0;i<6;i++){
-     const dir=i<3?-1:1,j=i%3
-     const l=ramp(t,.08*i,.08*i+1.16)
-     const x=dir*mix(470,j===1?338:243,l),y=(j-1)*115+9*Math.sin(t*1.25+i*3)
-     beam(x,y,0,-23,t*.6+i*.27,.66*l)
-     photo(images[i],x,y,132+18*l,.136*dir*(j-1)+.043*Math.sin(t+i))
-   }
- }else if(k===1){
-   halo(0,52,119,'#ffbbc2')
- }else if(k===2){
-   for(let j=0;j<4;j++){
-     const d=(j%2?-1:1),n=1+(j>>1),f=ramp(t,.06*j,.76+.06*j)
-     c.save();c.globalAlpha*=f*(.76-.21*n);c.translate(d*120*n*f,-18*n+4*Math.sin(t));c.rotate(d*.082*n*f)
-     rectPaint(c,-166,-115,332,235,24,'#53255b4a','#ffdbff',2.5)
-     c.fillStyle='#f6cfff';c.fillRect(-165,-70,330,1.7)
-     for(let i=0;i<3;i++)circlePaint(c,-139+19*i,-92,5,'#fff2ee')
-     c.restore()
-   }
- }else if(k===3){
-   for(let i=0;i<5;i++){
-     const a=i*tau/5-.45+t*.17
-     const x=Math.cos(a)*257,y=Math.sin(a)*136
-     beam(0,0,x,y,t*.49+i*.2,.68)
-     const colors=['#eeb5ff5e','#9abcff64','#ffb1b754']
-     circlePaint(c,x,y,41,colors[i%3]);c.lineWidth=1.5;c.strokeStyle='#ffe9fdb8';c.stroke()
-     symbol(c,['image','chart','bulb','panel','shapes'][i],x,y,40,'#fff6ff',1.52)
-   }
- }else if(k===4||k===5){
-   const back=k===5
-   const names=english?['Designer','Biology teacher','Engineer']:['设计师','生物学老师','工程师']
-   for(let i=0;i<3;i++){
-     const h=ramp(t,-.2+(back?0:i*.44),.48+(back?0:i*.44))
-     const x=(i-1)*290
-     halo(x,-8,127,['#d360b9','#9266d6','#698aea'][i])
-     if(i){
-       const x1=x-185,x2=x-105
-       beam(back?x2:x1,-8,back?x1:x2,-8,t*.8,h)
-     }
-     c.save();c.globalAlpha*=h
-     c.shadowBlur=11;c.shadowColor='#17092e'
-     label(c,names[i],x,147,english?28:31,560,'#fff9fd','center')
-     c.restore()
-   }
- }else if(k===7){
-   halo(0,20,143,'#ff8ec9')
-   const scatter=(t*.42)%1
-   for(let i=0;i<84;i++){
-     const [a,b,d,r]=seeds[i],p=(scatter+a)%1
-     const x=(b-.5)*570*p,y=44-270*p*(.5+d*.6)+65*p*p
-     const w=(13+19*r)*Math.sin(Math.PI*p)
-     c.drawImage(sprites[i%5],x-w/2,y-w/2,w,w)
-   }
- }else if(k===8){
-   c.save()
-   const m=c.createLinearGradient(0,-175,0,155)
-   m.addColorStop(0,'#ffb4f25d');m.addColorStop(.7,'#fffff437');m.addColorStop(1,'#ffbcf5a6')
-   c.beginPath();c.arc(0,-53,124,Math.PI,tau);c.lineTo(124,154);c.lineTo(-124,154);c.closePath()
-   c.fillStyle=m;c.fill()
-   halo(0,145,123,'#fff9de')
-   c.scale(1,.075);halo(0,1906,342,'#ffd1ff');c.restore()
- }
- c.restore()
+const lectern=[...box(0,-25,275,167,13),line(0,59,0,99),line(-70,100,70,100),poly(-95,17,-49,-33,-8,-9,37,-57,85,-37)]
+const chat=[poly(-110,-83,109,-83,109,49,14,49,-48,98,-48,49,-110,49,-110,-83),...[-47,0,47].map(x=>circle(x,-14,5))]
+const query=[chat[0],...turnPath(answer,0,-13,.57)]
+const comparison=[line(-128,90,128,90),...box(-62,25,57,130,4),...box(60,-7,57,194,4)]
+const graph=[poly(-122,62,-73,0,-23,30,38,-70,106,-17)]
+for(const [x,y] of [[-122,62],[-73,0],[-23,30],[38,-70],[106,-17]])graph.push(circle(x,y,10))
+const pointerArrow=poly(-34,-68,66,12,22,17,53,72,28,83,-4,27,-34,59,-34,-68)
+const select=[...graph,...turnPath([pointerArrow],64,-17,.64)]
+const spread=[line(-109,83,110,83),line(-109,83,-109,-89)]
+for(let j=0;j<22;j++){
+ const x=-85+(j*67%172),y= -x*.5+34*Math.sin(j*137.7)
+ spread.push(circle(x,y,j%5?5:9))
 }
-function motif(k,t,j,i){
- const [x,y,z]=targets[k][i]
+const eye=[curve([-136,0],[-35,-105],[35,-105],[136,0]),curve([-136,0],[-35,105],[35,105],[136,0]),circle(0,0,50),circle(0,0,19)]
+const playShape=[circle(0,0,104),poly(-26,-55,60,0,-26,55,-26,-55)]
+const code=[poly(-54,-64,-117,0,-54,64),poly(54,-64,117,0,54,64),line(24,-97,-24,97)]
+const timer=[line(-76,-103,76,-103),line(-76,103,76,103),curve([-65,-100],[-65,13],[65,-7],[65,100]),curve([65,-100],[65,13],[-65,-7],[-65,100]),line(-49,-58,49,-58),poly(-46,78,0,47,46,78)]
+const calendar=[...box(0,6,219,193),line(-109,-34,109,-34),line(-56,-114,-56,-69),line(56,-114,56,-69)]
+for(let y of [0,36,72])for(let x of [-68,-23,23,68])calendar.push(line(x-6,y,x+6,y))
+const deck=[...box(),line(-99,-51,20,-51),line(-99,-16,-6,-16),line(-99,11,-27,11),line(-99,38,-40,38),...box(57,0,92,106,5),poly(12,34,55,4,103,45),circle(77,-28,12)]
+const nib=[poly(-88,98,-52,-44,43,-87,97,-33,55,63,-88,98),circle(0,12,18),line(-87,98,-14,25),line(-48,-43,54,62)]
+const stack=[...box(20,18,220,139,9),poly(-102,63,-109,63,-109,-73,93,-73),poly(-125,40,-125,-93,72,-93),star(20,18,45,47)]
+const prism=[poly(0,-117,104,-61,104,60,0,117,-104,60,-104,-61,0,-117),poly(-104,-61,0,-2,104,-61),line(0,-2,0,117)]
+const house=[poly(0,-112,128,-53,0,6,-128,-53,0,-112),poly(-110,-30,0,20,110,-30),poly(-101,-22,-101,65,0,111,101,65,101,-22)]
+for(let i=-4;i<=4;i++)house.push(line(i*20,20-Math.abs(i)*9,i*20,110-Math.abs(i)*9))
+const sliders=[]
+for(let i=-1;i<=1;i++){
+ const x=i===0?-43:i*47+36
+ sliders.push(line(-115,i*68,x-16,i*68),circle(x,i*68,16),line(x+16,i*68,115,i*68))
+}
+const wrench=[poly(-107,72,-76,103,41,-18),poly(-107,72,10,-42),curve([10,-42],[-2,-96],[36,-124],[74,-111]),poly(74,-111,39,-72,70,-42,109,-81),curve([109,-81],[122,-36],[84,-4],[41,-18]),circle(-76,73,8)]
+const person=[circle(0,-52,46),curve([-97,93],[-95,-13],[95,-13],[97,93]),line(-97,93,97,93)]
+const heart=[curve([0,-41],[-64,-158],[-190,-13],[0,105]),curve([0,-41],[64,-158],[190,-13],[0,105])]
+const idea=[star(0,0,85,99),star(83,-65,25,31),star(-86,73,19,26)]
+const manuscript=[...pages.slice(0,8),...turnPath(code,0,0,.52)]
+const projects=[...box(),...turnPath(comparison,0,0,.56)]
+const sentence=[...chat.slice(0,1),...turnPath(idea,0,-13,.54)]
+const beforeShow=[
+ [helix,chip],[lectern,query],[comparison,spread],[select,spread],[eye,playShape],
+ [code,timer],[sentence,picture],[calendar,projects],[pages,stack],[pages,deck],
+ [code,house],[query,idea],[manuscript,playShape],[graph,prism],[sentence,sliders],
+ [idea,house],[eye,picture],[nib,wrench],[picture,person]
+]
+// Keep the horizon between paired illustrations open. Corresponding point
+// indices remain on their own bank as the drawings change.
+const paired=beforeShow.map(([lhs,rhs])=>{
+ const a=trace(lhs),b=trace(rhs)
+ return seeds.map((_,i)=>{
+   const side=i%2?1:-1,p=(side<0?a:b)[i]
+   return [side*248+p[0]*.88,p[1]*.88,p[2]]
+ })
+})
+const mark=trace(house)
+const blank=seeds.map(()=>[0,0,0])
+const openGift=parcel.map((p,i)=>i%4?p:mark[i].map((n,k)=>k===1?n*.39+55:n*.39))
+const comeIn=doors.map((p,i)=>i%3?p:mark[i].map((n,k)=>k===1?n*.58-14:n*.58))
+const targets=[...paired,...Array(6).fill(blank),light,unlocked,windows,ring,ecosystem,ecosystem,mark,openGift,comeIn]
+function closingPoint(k,t,j,i){
+ const [x,y,z]=targets[25+k][i]
  const [a,b,h,d,s]=seeds[i]
  const spin=t*.56+a*tau
  let X=x,Y=y,Z=z
  if(k===0){
    const join=ramp(t,.25*d,1.5+1.12*h)
-   X=mix((a-.5)*772,x,join)
-   Y=mix(255*(b-.5)+60*Math.cos(spin),y,join)
+   X=x+Math.sin(23*a)*42*(1-join)
+   Y=y+40*Math.sin(spin)*(1-join)
    Z+=40*(1-join)*Math.cos(spin)
  }else if(k===1&&y<=-33){
    const q=ramp(t,.11,.99)
@@ -251,9 +207,9 @@ function motif(k,t,j,i){
       Z=38*Math.sin(f*6.28)
    }
  }else if(k===6){
-   const r=-t*.19
+   const r=.045*Math.sin(t*.8)
    X=x*Math.cos(r)-y*Math.sin(r);Y=x*Math.sin(r)+y*Math.cos(r)
- }else if(k===7&&y<0){
+ }else if(k===7&&y<0&&i%4!==0){
    const r=-ramp(t,.26,1.36)*.36
    X=x*Math.cos(r)-(y+86)*Math.sin(r)-92*ramp(t,.26,1.36)
    Y=x*Math.sin(r)+(y+86)*Math.cos(r)-22-121*ramp(t,.26,1.36)
@@ -265,68 +221,144 @@ function motif(k,t,j,i){
  return [X+wave*Math.sin(j*1.72+h*21),Y+wave*Math.cos(j*1.74+b*29),Z+7*Math.sin(spin)]
 }
 let lastIcon=[0,0,0]
-function effectPose(k,time){
- if(k===3)return [0,0,139]
- if(k===6)return [0,0,188]
- if(k===7)return [0,57-100*ramp(time,.34,1.31),112]
- if(k===8)return [0,-10,108+52*ramp(time,.44,1.8)]
- return [0,0,0]
+let state=-1,epoch=0,age=0,from=-1
+const points=new Float32Array(count*4),starts=new Float32Array(count*4)
+function glow(x,y,r,hex){
+ const grad=c.createRadialGradient(x,y,0,x,y,r)
+ grad.addColorStop(0,hex+'61');grad.addColorStop(.7,hex+'22');grad.addColorStop(1,hex+'00')
+ c.fillStyle=grad;c.fillRect(x-r,y-r,r*2,r*2)
 }
-let fromLogo=[0,0,0]
-window.storyAfterCredits=(now,k,exit)=>{
- if(k<0||k>=targets.length||exit>=.54){
+// The display and the particle paths are measured in the same space. Keep
+// the bright, readable text of the credit panel clear at every aspect ratio.
+function boundsFor(k){
+ const node=k<23?el('driftWall'):el('sourceMovie')
+ const m=surface.getBoundingClientRect()
+ if(!node||node.hidden||!m.width)return {x:0,y:0,rx:310,ry:175}
+ const b=node.getBoundingClientRect(),s=960/m.width
+ return {x:(b.x+b.width/2-m.x-m.width/2)*s,y:(b.y+b.height/2-m.y-m.height/2)*s,rx:b.width*.5*s,ry:b.height*.5*s}
+}
+function floating(i,t,k,bounds){
+ const [a,b,h,d,v]=seeds[i]
+ const card=k>=23
+ const phase=t*(.13+.17*v)*(h>.46?-1:1)+tau*a
+ const drift=(.4+.6*Math.sin(t*.76+tau*b))
+ // Stream at three depths, behind the photo seams and in front of the
+ // feathered outside edge. The center of the native panel stays clear.
+ const r=card?1.04+.24*b+.08*drift:.67+.65*b+.12*drift
+ const x0=Math.cos(phase),y0=Math.sin(phase)
+ const x=card?Math.sign(x0)*Math.pow(Math.abs(x0),.53):x0
+ const y=card?Math.sign(y0)*Math.pow(Math.abs(y0),.53):y0
+ const span=Math.min(bounds.ry,175)
+ return [bounds.x+x*(bounds.rx*.93+10)*r,bounds.y+y*(bounds.ry*.94+7)*r+Math.cos(phase*4+h*7)*span*.043,
+    38*Math.sin(phase+tau*d),(v>.90?.92:v>.71?.49:.1)*(.74+.26*Math.sin(t*1.45+tau*h))]
+}
+function pointFor(k,t,time,i,field){
+ const [a,b,h,d,s]=seeds[i]
+ if(field)return floating(i,time,k,field)
+ const [x,y,z]=targets[k][i]
+ let X=x,Y=y,Z=z,A=1
+ if(k<19){
+   const dir=i%2?1:-1,dx=x-dir*248
+   const r=.20*Math.sin(time*.64+dir*.47)
+   X=dir*248+dx*Math.cos(r)-z*Math.sin(r)
+   Y=y+Math.sin(time*.96+dir)*5
+   Z=z*Math.cos(r)+dx*Math.sin(r)
+   if(k===0&&dir<0){
+     const u=(y+109)/218
+     const theta=u*2*tau
+     const edge=55*Math.sin(theta)
+     const rel=Math.max(-1,Math.min(1,dx/(Math.abs(edge)<3?3:edge)))
+     const twist=theta+.16*Math.sin(time*.72)
+     X=-248+55*rel*Math.sin(twist)
+     Z=24*rel*Math.cos(twist)
+   }
+   if(k===2||k===3){
+     if(dir>0&&dx>-84&&y<62){
+       const f=ramp(t,.22+.41*h,.99+.62*h)
+       X=248+dx*f;Y=mix(4,Y,f);Z+=Math.sin(t+a*tau)*14
+     }
+   }
+   if(k===14&&dir>0&&Math.abs(dx)<96&&Math.abs(Math.abs(y)-60)<19)X+=9*Math.sin(1.55*t)
+   if(k===16){X+=dir*(1-ramp(t,0,.95))*22}
+   // A few of the same lights carry the thought between the two drawings.
+   // Their route dips under the sun and dims in the reflection.
+   if(i%18===0){
+     const f=(time*.29+b)%1
+     X=mix(-142,142,f)
+     Y=44+31*Math.sin(tau*f+time*.48)+22*(h-.5)
+     Z=15*d;A=.64*Math.sin(Math.PI*f)
+   }
+ }else{
+   const body=closingPoint(k-25,t,time,i)
+   X=body[0];Y=body[1];Z=body[2]
+   if(k===28&&i%3===0){
+     const px=mark[i];X=.72*px[0];Y=.72*px[1];Z=px[2]
+   }
+   if(k===32&&i%4===0)Y-=111*ramp(t,.34,1.3)
+   const size=k===33?.80:k===32?.85:k===25?.87:k===29||k===30?1:.92
+   X*=size;Y=Y*size+(k===33?-56:k===32?-15:k===25?21:0)
+ }
+ return [X+1.45*Math.sin(time*1.63+11*d),Y+1.9*Math.cos(time*1.42+h*17),Z,A]
+}
+let fadeOut=0
+window.storyAfterCredits=(now,k,exit,lift)=>{
+ if(k<0||k>=targets.length||exit>=.5||lift<.5){
    state=-1;surface.hidden=true;return
  }
- const activeTime=movie?(now-frameData[phaseRecords[k+firstWork+6]].ms)*.001:0
  if(state!==k){
-   from=state;priorAge=age;state=k;starts.set(points)
-   fromLogo=lastIcon.slice()
-   at=now
+   from=state;state=k
+   starts.set(points)
+   epoch=movie?frameData[phaseRecords[k]].ms:now
  }
- age=reduce?3.42:movie?Math.max(0,activeTime-(k===0?1.86:0)):Math.max(0,(now-at)*.001-(k===0?.36:0))
- const time=reduce?1:now*.001
- const turn=reduce?1:ramp(age,.02,.81)
- const opacity=(1-ramp(exit,.02,.47))*(from<0?ramp(age,.025,.59):1)
+ age=reduce?4:Math.max(0,(now-epoch)*.001-(k===25?.38:0))
+ const time=reduce?2:now*.001
+ const turn=reduce?1:ramp(age,.01,.84)
+ const initial=from<0?(movie&&k===0?1:ramp(age,0,.63)):1
+ const opacity=ramp(lift,.5,.97)*(1-ramp(exit,.015,.42))*initial
+ if(k===25&&age===0){surface.hidden=true;return}
  if(opacity<.001){surface.hidden=true;return}
- surface.hidden=false;surface.style.opacity=opacity
- const width=surface.clientWidth
- const d=movie?devicePixelRatio:Math.min(2,devicePixelRatio,1480/width)
- const W=Math.round(width*d)
- if(surface.width!==W){surface.width=W;surface.height=Math.round(W/2)}
- c.setTransform(W/960,0,0,surface.height/480,W/2,surface.height/2)
- c.clearRect(-481,-241,962,482)
- const lift=k===8?-28:k===7?10:0
- const y=mix(from===8?-28:from===7?10:0,lift,turn)
- c.save()
- c.translate(0,y)
- halo(0,0,k<2?227:255,'#471550')
- if(from>=0&&turn<1)trail(from,priorAge+age,1-turn)
- trail(k,age,turn)
- const ct=reduce?0:.1*Math.sin(time*.8)
- const blink=.16*Math.cos(time*1.16)
+ surface.hidden=false
+ const vw=surface.clientWidth,vh=surface.clientHeight
+ if(!vw||!vh)return
+ const d=movie?devicePixelRatio:Math.min(2.35,devicePixelRatio,Math.sqrt(1430000/(vw*vh)))
+ const W=Math.round(vw*d),H=Math.round(vh*d)
+ if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H}
+ surface.style.opacity=opacity
+ c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H)
+ c.setTransform(W/960,0,0,W/960,W/2,H/2)
+ const field=k>=19&&k<=24?boundsFor(k):null
+ if(!field){
+   c.globalAlpha=turn
+   if(k<19){glow(-248,0,166,'#4e2969');glow(248,0,166,'#4e2969')}
+   else glow(0,-8,211,'#491b51')
+ }
+ const height=H*480/W
  for(let i=0;i<count;i++){
-    const [a,b,h,v,q]=seeds[i],j=i*3
-    let pos=motif(k,age,time,i)
-    if(turn<1&&from>=0){
-      const p=reduce?1:ramp(age,.03+.19*v,.54+.245*h)
-      mixPoint(i,starts,pos,p)
-      const ease=p*(1-p)*4
-      points[j]+=Math.sin(tau*a)*17*ease;points[j+1]+=Math.cos(tau*b)*21*ease
-      points[j+2]+=38*Math.sin(h*11)*ease
-    }else{
-      points[j]=pos[0];points[j+1]=pos[1];points[j+2]=pos[2]
-    }
-    const rx=points[j],ry=points[j+1],rz=points[j+2]+rx*ct
-    const focus=1070/(1070-rz)
-    const w=(12+12*v+(q>.975?14:0))*focus
-    const color=ry<-50?i%2===0?1:2:rx>100?i%2===0?3:2:i%2===0?0:4
-    c.globalAlpha=clamp(.68+blink*.25+.25*Math.cos(time*2+q*26.4)+rz*.002)
-    c.drawImage(sprites[color],rx*focus-w/2,ry*focus-w/2,w,w)
+   const [a,b,h,v,q]=seeds[i],j=i*4
+   const sample=pointFor(k,age,time,i,field)
+   if(turn<1&&from>=0){
+      const p=ramp(age,.02+.18*v,.59+.245*h),arc=p*(1-p)*4
+      for(let n=0;n<4;n++)points[j+n]=mix(starts[j+n],sample[n],p)
+      points[j]+=Math.sin(tau*a)*23*arc
+      points[j+1]+=(Math.cos(tau*b)*19+16)*arc
+      points[j+2]+=45*Math.sin(h*11)*arc
+   }else{
+      for(let n=0;n<4;n++)points[j+n]=sample[n]
+   }
+   const rx=points[j],ry=points[j+1],rz=points[j+2],focus=1130/(1130-rz)
+   const x=rx*focus,y=ry*focus
+   const dim=ramp(height-Math.abs(y),0,28)*ramp(480-Math.abs(x),0,30)
+   let alpha=dim*points[j+3]*(.68+.24*Math.cos(time*2+q*26.4)+rz*.002)
+   if(field&&k>=23){
+     const bx=Math.abs(x-field.x)/field.rx,by=Math.abs(y-field.y)/field.ry
+     alpha*=ramp(Math.max(bx/.81,by/.85),.98,1.15)
+   }
+   if(alpha<.028)continue
+   const w=(10+10*v+(q>.97?14:0))*focus
+   const color=y<-50?i%3===0?1:2:x>100?i%3===0?3:2:i%3===0?0:4
+   c.globalAlpha=clamp(alpha)
+   c.drawImage(sprites[color],x-w/2,y-w/2,w,w)
  }
  c.globalAlpha=1
- const dest=effectPose(k,age)
- lastIcon=dest.map((value,i)=>mix(fromLogo[i],value,turn))
- icon(...lastIcon)
- c.restore()
 }
 })()

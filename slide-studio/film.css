@@ -1282,7 +1282,10 @@ mask-image:radial-gradient(ellipse 64% 56% at 50% 50%,white 44%,#ffffffe3 63%,tr
  #sourceMovie:after{--outerX:linear-gradient(to right,white 2%,transparent 14%,transparent 86%,white 98%)}
 }
 
-#storySpark{position:absolute;left:50%;top:61.7%;transform:translate(-50%,-50%);width:min(98vw,93vh,1260px);aspect-ratio:2;pointer-events:none;z-index:1}
-#visitCommunity{z-index:2}
+
+#storySpark{position:absolute;left:50%;top:71.6%;transform:translate(-50%,-50%);width:min(100vw,110vh,1590px);height:56vh;pointer-events:none;z-index:2}
+#visitCommunity{z-index:3}
 #storySpark[hidden]{display:none}
-@media(max-height:480px) and (orientation:landscape){#storySpark{width:74vh;top:65%}}
+#makingCredit{top:73.5%;width:min(94vw,67vh,1150px)}
+@media(max-aspect-ratio:79/100){#makingCredit{width:min(96vw,49vh);top:73.6%}}
+@media(max-height:480px) and (orientation:landscape){#makingCredit{width:60vh;top:73%}}
