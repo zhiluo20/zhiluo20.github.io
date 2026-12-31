@@ -95,3 +95,108 @@ html[lang=th] .story-step p,html[lang=th] .hero-intro,html[lang=th] .possibiliti
  html[lang=th] .b .hero .eyebrow{font-size:10px;letter-spacing:0}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Works gallery — the product artwork carries the visual identity.
+   Keep the original personal story and typography below the exhibition. */
+.b .nav{height:76px}
+.b .gallery-intro{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,.52fr);gap:clamp(30px,7vw,112px);align-items:end;padding-block:56px 52px}
+.gallery-intro .eyebrow{color:var(--muted);margin-bottom:22px}
+.b .gallery-intro h1{font-size:clamp(54px,5.7vw,86px);letter-spacing:-.055em;line-height:1.02;max-width:none}
+.b .gallery-intro h1 em{font-size:1.03em;letter-spacing:-.04em;color:#b9d7df}
+.intro-note{border-inline-start:1px solid var(--line);padding-inline-start:24px;padding-block:6px 3px;max-width:400px;margin-block-end:3px}
+.intro-note p{color:var(--muted);font-size:15px;line-height:1.75}
+.intro-note .text-link{margin-top:21px;color:var(--ink);font-size:12px}
+.work-gallery{padding-block:30px 76px;border-top:1px solid var(--line);scroll-margin-top:24px}
+.gallery-heading{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:30px}
+.gallery-heading .eyebrow{font-size:10px;color:var(--muted);margin-bottom:8px}
+.gallery-heading h2{font-size:clamp(30px,3.5vw,43px);letter-spacing:-.045em;line-height:1.1;font-weight:500}
+.gallery-count{font-family:'Space Grotesk','DM Sans',sans-serif;font-size:12px;letter-spacing:.05em;color:var(--muted);padding-block-end:4px;white-space:nowrap}
+.work-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.work{min-width:0}
+.work-link{display:flex;flex-direction:column;height:100%;outline-offset:9px;border-radius:4px}
+.work-index{display:flex;justify-content:space-between;align-items:center;gap:15px;color:var(--muted);font-size:10px;line-height:1.5;margin-block-end:11px;letter-spacing:.025em;min-height:28px}
+.work-index>span:first-child{font-family:'Space Grotesk','DM Sans',sans-serif;color:#ced9db;letter-spacing:.05em}
+.work-index>span:last-child{text-align:end}
+.work-art{aspect-ratio:1.46;position:relative;overflow:hidden;display:grid;place-items:center;border:1px solid #ffffff12;border-radius:5px;background:#181d20;isolation:isolate;transition:border-color .25s,background-color .25s}
+.work-art img{width:100%;height:100%;object-fit:contain;transform:translateZ(0);transition:transform .55s cubic-bezier(.22,.61,.36,1);position:relative;z-index:1}
+.work-art.slide-studio{background:#211824;background-image:radial-gradient(ellipse at 48% 70%,#593348,transparent 75%);padding:23px 15px}
+.work-art.slide-studio img{border-radius:7px;box-shadow:0 12px 25px #0008;object-fit:contain;height:auto}
+.work-art.vibeit-studio{background:#080b10;background-image:radial-gradient(ellipse at 50% 70%,#1a2538 0%,#080c12 76%);padding:9px 6px}
+.work-art.vibeit-studio img{box-shadow:none}
+.work-art.server-sentinel{background:#090b0c;padding:0}
+.work-art.server-sentinel img{object-fit:contain}
+.work-caption{display:flex;flex-direction:column;gap:13px;padding-top:19px;padding-bottom:22px;flex:1;border-bottom:1px solid var(--line);transition:border-color .25s}
+.work-title{display:flex;align-items:center;gap:11px;min-width:0}
+.work-icon{flex:none;width:36px;height:36px;object-fit:contain;border-radius:8px}
+.work-title>div{min-width:0}
+.work-title h3{font-size:clamp(18px,1.75vw,25px);line-height:1.14;letter-spacing:-.035em;font-weight:600;white-space:normal;text-wrap:initial}
+.work-platform{display:block;font-size:10px;letter-spacing:.025em;color:var(--muted);margin-top:4px}
+.work-arrow{font-size:22px;color:var(--ink);margin-inline-start:auto;flex:none;transition:transform .3s,color .3s;line-height:1}
+.work-caption p{font-size:13px;line-height:1.65;color:var(--muted);max-width:32ch}
+@media(hover:hover){.work-link:hover .work-art{border-color:#ffffff40}.work-link:hover .work-art img{transform:scale(1.035)}.work-link:hover .work-arrow{transform:translate(3px,-3px);color:var(--accent)}.work-link:hover .work-caption{border-color:#c2dce680}}
+.work-link:focus-visible{outline:2px solid var(--accent)}
+.b .story{padding-block:69px 79px}
+.origin-intro{display:grid;grid-template-columns:minmax(0,.87fr) minmax(0,1fr);gap:clamp(32px,6vw,90px);align-items:center;margin-bottom:52px}
+.origin-photo{min-width:0}
+.origin-photo>img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:47% 47%;border-radius:4px}
+.origin-photo figcaption{display:flex;align-items:start;justify-content:space-between;gap:15px;margin-top:13px;color:var(--muted);font-size:11px;line-height:1.55}
+.origin-photo figcaption bdi{color:var(--ink);font-weight:600;white-space:nowrap}
+.origin-photo figcaption span{text-align:end}
+.b .origin-copy>.eyebrow{color:var(--accent);margin-bottom:21px}
+.b .origin-copy h2{font-size:clamp(36px,3.65vw,54px);line-height:1.12;margin-bottom:24px;text-wrap:balance}
+.b .origin-copy h3{font-size:21px;line-height:1.3;margin-bottom:13px}
+.origin-copy .product-intro{font-size:14px;color:var(--muted);max-width:460px}
+.origin-copy .text-link{margin-top:19px}
+.b .story-steps{border-top:1px solid var(--line);padding-top:28px}
+.b .other-projects .other-grid{grid-template-columns:minmax(0,1fr);max-width:650px}
+.b .other-projects .section-heading h2{font-size:29px}
+html[dir=rtl] .b .gallery-intro h1{font-size:clamp(45px,5.7vw,72px);line-height:1.3;letter-spacing:0}
+html[dir=rtl] .work-arrow{transform:scaleX(-1)}
+html[dir=rtl] .work-caption p{line-height:1.95;max-width:none}
+html[lang=ja] .b .gallery-intro h1,html[lang=ko] .b .gallery-intro h1,html[lang^=zh] .b .gallery-intro h1{font-size:clamp(45px,5.1vw,72px);line-height:1.25;letter-spacing:-.025em}
+html[lang=th] .b .gallery-intro h1{font-size:clamp(38px,5vw,65px);line-height:1.35}
+@media(max-width:1100px){.work-grid{gap:18px}.b .gallery-intro{gap:35px;padding-block:46px 43px}.work-title h3{font-size:21px}.work-art.slide-studio{padding:15px 11px}.work-caption p{font-size:12px}}
+@media(max-width:860px) and (min-width:651px){.work-grid{gap:14px}.work-title h3{font-size:18px}.work-icon{width:30px;height:30px}.work-title{gap:8px}.work-art{aspect-ratio:1.28}.work-caption p{font-size:12px}.work-index{font-size:9px}.work-arrow{font-size:19px}.b .gallery-intro h1{font-size:55px}}
+@media(max-width:650px){
+ .b .nav{height:64px}
+ .b .gallery-intro{display:block;padding-block:38px 31px}
+ .gallery-intro .eyebrow{margin-bottom:16px;font-size:10px}
+ .b .gallery-intro h1{font-size:clamp(42px,11.6vw,61px);line-height:1.03}
+ .intro-note{max-width:none;border-inline-start:none;padding:0;margin-top:24px}
+ .intro-note p{font-size:14px;line-height:1.7;max-width:40ch}
+ .intro-note .text-link{margin-top:15px}
+ .work-gallery{padding-block:23px 48px}
+ .gallery-heading{margin-bottom:17px}
+ .gallery-heading .eyebrow{font-size:9px}
+ .gallery-heading h2{font-size:33px}
+ .gallery-count{font-size:11px}
+ .work-grid{grid-template-columns:1fr;gap:33px}
+ .work-index{font-size:10px;margin-block-end:7px;min-height:21px}
+ .work-art{aspect-ratio:1.54}
+ .work-art.slide-studio{padding:15px 10px}
+ .work-caption{padding-block:15px 17px;gap:9px}
+ .work-title h3{font-size:23px}
+ .work-caption p{font-size:13px;max-width:none}
+ .b .story{padding-block:40px}
+ .origin-intro{display:block;margin-bottom:34px}
+ .origin-photo{margin-bottom:28px}
+ .origin-photo>img{aspect-ratio:4/3}
+ .b .origin-copy h2{font-size:36px;line-height:1.15;margin-bottom:22px}
+ .b .origin-copy h3{font-size:20px}
+ .origin-copy .product-intro{font-size:14px}
+ .b .story-steps{padding-top:23px}
+ html[dir=rtl] .b .gallery-intro h1{font-size:clamp(39px,10vw,51px);line-height:1.35}
+ html[lang=ja] .b .gallery-intro h1,html[lang=ko] .b .gallery-intro h1,html[lang^=zh] .b .gallery-intro h1{font-size:clamp(38px,10.7vw,53px);line-height:1.25}
+ html[lang=th] .b .gallery-intro h1{font-size:clamp(33px,9.5vw,46px);line-height:1.45}
+}
+@media(prefers-reduced-motion:reduce){.work-art,.work-art img,.work-caption,.work-arrow{transition:none!important}.work-link:hover .work-art img,.work-link:hover .work-arrow{transform:none}}
+/* Limit the editorial portrait to its intended display aspect ratio. */
+.origin-photo>img{height:auto}
+@media(min-width:1101px){
+ .b .gallery-intro{padding-block:43px 37px}
+ .b .gallery-intro h1{font-size:clamp(58px,5.1vw,77px)}
+ .gallery-intro .eyebrow{margin-bottom:17px}
+ .gallery-heading{margin-bottom:19px}
+ .work-gallery{padding-block-start:23px}
+}
+@media(max-width:650px){.origin-photo>img{height:auto}}
