@@ -68,6 +68,7 @@ function setLanguage(choice,persist=false){
  languageInput.setAttribute('aria-label',english?'Language':'语言')
  languageInput.options[0].textContent=english?'System default':'跟随系统'
  el('activeLocale').textContent=english?'EN':'中文'
+ studioEffects.label()
  const links=Array.from(document.querySelectorAll('#siteLinks a'))
  for(const [i,name]of ['support','privacy','terms'].entries())links[i].href=(english?'en/':'')+name+'/'
  links[3].href=english?'support/':'en/support/'
@@ -2813,7 +2814,7 @@ function jump(n){
  resetSnap()
  auto=false
  editPoint=null;demoStop=Infinity
- goal=t=n;writePosition(n)
+ goal=t=n;writePosition(n);studioEffects.seek()
  if(n===0){started=performance.now();first=true}
  else first=false
  invalidate();if(!document.hidden)render(performance.now())
@@ -3088,7 +3089,7 @@ function chooseMotion(i){
 el('photoStack').onclick=el('cyclePhoto').onclick=()=>{stop();choosePhoto(photoIndex+1)}
 el('motionStack').onclick=el('cycleMotion').onclick=()=>{stop();chooseMotion(motionIndex+1)}
 el('dayNight').addEventListener('change',()=>{stop();origins.classList.toggle('night',el('dayNight').checked)})
-el('seeCreator').onclick=()=>{pick(12);jump(86)}
+el('seeCreator').onclick=()=>{pick(12);jump(86);studioEffects.sound('select',-25,1.05)}
 chooseMotion(0);choosePhoto(0)
 for(const group of groups){
  const box=group.querySelector('.floatBox')
@@ -3150,6 +3151,7 @@ warmth.addEventListener('pointerdown',()=>{
 for(const event of ['pointerup','pointercancel','blur'])warmth.addEventListener(event,()=>{draggingColor=false})
 warmth.addEventListener('lostpointercapture',()=>{draggingColor=false})
 warmth.addEventListener('input',editColor)
+warmth.addEventListener('change',()=>studioEffects.sound('select',-25,1.05))
 el('resetColor').onclick=()=>{
  warmth.value=String(Math.round((typeof weaveAsset!=="undefined"?weaveAsset.settings.warmth:.57)*100))
  editColor()
@@ -3306,7 +3308,7 @@ function stop(){
 }
 function toggle(){
  resetSnap()
- if(auto){stop();writePosition(t);return}
+ if(auto){stop();studioEffects.pause();writePosition(t);return}
  if(t>=end-.1)jump(0)
  auto=true;invalidate()
 }
@@ -3399,7 +3401,7 @@ function scrollStory(now,lift){
  if(live){
   const textAt=(!auto&&goal>=storyStop&&goal<=storyFinish&&storyLock===goal)?clamp((goal-storyStop)/6.5):progress
   linesAt(textAt*readTime,lift,exit,now)
-  if(front>=firstWork-2&&front<=firstWork+5&&typeof window.drawOriginStory!=='function')useScript('origin-story.js?v=4')
+  if(front>=firstWork-2&&front<=firstWork+5&&typeof window.drawOriginStory!=='function')useScript('origin-story.js?v=fx-1')
   if(typeof window.drawOriginStory==='function')window.drawOriginStory(now,front-firstWork)
   if(typeof window.storyAfterCredits!=='function')useScript('story-finale.js?v=3')
   if(typeof window.storyAfterCredits==='function')window.storyAfterCredits(now,front,exit,lift)
@@ -3422,6 +3424,224 @@ function scrollStory(now,lift){
 // Each pair is a resting position on the existing artwork clock and the
 // duration of the move into it. A wheel/touch distance is never a timecode.
 const storyCount=linesOfStory.length
+// Only non-vocal effects. No audio fetch, decoder, or audio clock until
+// a visitor opts in. Positions below are the same ones used by render().
+function createStudioEffects(){
+ const button=el('sound'),Context=window.AudioContext||window.webkitAudioContext
+ const clips={
+ "light": [0.125,4.42],
+ "fly": [4.67,0.83],
+ "land": [5.625,0.57],
+ "tap": [6.32,0.33],
+ "select": [6.775,0.42],
+ "note": [7.32,0.31],
+ "space": [7.755,3.53],
+ "sweep": [11.41,2.87],
+ "glint": [14.405,4.14],
+ "type": [18.67,0.58],
+ "tab": [19.375,0.44],
+ "keys": [19.94,3.18],
+ "send": [23.245,0.69],
+ "river": [24.185,15.0]
+}
+ // [position, clip, peak in dB, playback rate, pan, cut-off position].
+ // A negative rate reverses a transition, never speech or a recording.
+ const cues=[
+   [.067,'sweep',-22,1.39,-.13,2.46],        // Canvas
+   [2.47,'fly',-23,.76,.26,3.04],[2.942,'land',-22,.89,-.17,3.33],
+   [3.331,'tap',-23,1,.1],[3.444,'select',-24,1,.1],
+   [3.77,'type',-18,.72,-.12,4.12],[4.11,'note',-27,.93,.06],
+   [4.58,'tab',-20,.96,-.09,4.79],[4.79,'keys',-18,1.035,.02,5.601],
+   [5.626,'send',-17,1,.14],[5.707,'note',-28,1.15,.17],
+   [6.031,'sweep',-25,-1.27,-.1,6.51],[6.40,'glint',-26,1.26,-.12,8.4],
+   [8.33,'space',-17,.96,0,10.12],        // Stage / aisle / lectern
+   [8.77,'light',-25,.92,.10,10.12],
+   [11.85,'space',-22,.78,.12,12.73],[12.71,'sweep',-27,.78,-.2,13.815],
+   [13.87,'space',-24,-1.08,-.18,14.55],[14.42,'fly',-26,1,.1,14.91],
+   [16.08,'tap',-25,.97,.06],[17.37,'select',-24,.89,.15],
+   [18.04,'sweep',-22,1.22,-.1,24.5],     // Sample, charts, artwork
+   [35.9,'glint',-23,-1.36,.13,43],[42.67,'tap',-26,1.23,.13],
+   [49.75,'sweep',-21,1.01,.18,56.8],[59.55,'sweep',-25,-1.25,-.16,69.5],
+   [81.05,'select',-25,1.05,.12],[coldAt,'glint',-24,.96,.11,102.2],
+   [104.02,'note',-27,.75,.11],[114.27,'light',-24,1.03,-.05,122.1],
+   [122.55,'glint',-26,.78,-.12,storyBeat(1)],
+   [storyFinish+.08,'glint',-26,.90,.1]
+ ]
+ // Use the line actually displayed. Manual snapping can change the active
+ // line ahead of the river clock, and the reading time varies by paragraph.
+ const verses=new Map([
+   [3,['tap',-25,1.12]],[7,['sweep',-24,1.06]],[10,['glint',-26,-1.29]],
+   [16,['glint',-29,1.07]],[firstWork,['sweep',-22,.81]],
+   [firstWork+3,['glint',-26,.84]],[firstWork+5,['sweep',-26,-1.37]],
+   [firstWork+7,['land',-27,.78]],[firstWork+10,['glint',-24,1.21]],
+   [firstWork+13,['fly',-26,.74]],[firstWork+14,['light',-22,1.055]]
+ ])
+ let ctx,buffer,loading,on=false,failed=false,revision=0,hold=false
+ let last=t,line=-1,creditTime=0,lamp=0,water=null
+ const reversed=new Map(),voices=new Set()
+ function label(){
+   const name=failed?(english?'Retry sound effects':'重新加载音效'):
+     on?(english?'Mute sound effects':'关闭音效'):(english?'Enable sound effects':'开启音效')
+   button.title=name
+   button.setAttribute('aria-label',name)
+   button.setAttribute('aria-pressed',String(on))
+   button.setAttribute('aria-busy',String(on&&!buffer))
+   button.toggleAttribute('data-error',failed)
+ }
+ button.hidden=!Context
+ function active(){
+   return on&&buffer&&!hold&&!document.hidden&&ctx.state==='running'
+ }
+ function fade(voice,duration=.055){
+   if(!voice||!voices.delete(voice))return
+   if(water===voice)water=null
+   const now=ctx.currentTime,p=voice.output.gain
+   const value=p.value
+   p.cancelScheduledValues(now)
+   p.setValueAtTime(value,now)
+   p.linearRampToValueAtTime(0,now+duration)
+   voice.src.stop(now+duration+.005)
+ }
+ function clear(){
+   for(const v of voices)fade(v)
+ }
+ function reverse(name){
+   if(!reversed.has(name)){
+     const [start,duration]=clips[name],hz=buffer.sampleRate,a=Math.round(start*hz)
+     const rev=ctx.createBuffer(buffer.numberOfChannels,Math.round(duration*hz),hz)
+     for(let c=0;c<buffer.numberOfChannels;c++){
+       rev.getChannelData(c).set(buffer.getChannelData(c).subarray(a,a+rev.length))
+       rev.getChannelData(c).reverse()
+     }
+     reversed.set(name,rev)
+   }
+   return reversed.get(name)
+ }
+ function sound(name,db,rate=1,pan=0,until=Infinity){
+   if(!active())return
+   const [start,duration]=clips[name],loop=name==='river'
+   if(!loop){
+     for(const v of voices)if(v.name===name)fade(v,.09)
+     if(voices.size-(water?1:0)>=3)fade([...voices].find(v=>v!==water))
+   }
+   const src=ctx.createBufferSource(),output=ctx.createGain(),now=ctx.currentTime
+   const level=Math.pow(10,(db+4)/20)/.75
+   src.buffer=rate<0?reverse(name):buffer
+   src.playbackRate.value=Math.abs(rate)
+   src.connect(output)
+   if(pan&&ctx.createStereoPanner){
+     const stereo=ctx.createStereoPanner()
+     stereo.pan.value=pan
+     output.connect(stereo).connect(ctx.destination)
+   }else output.connect(ctx.destination)
+   const v={src,output,name,until}
+   voices.add(v)
+   src.onended=()=>{
+     voices.delete(v);src.disconnect();output.disconnect()
+     if(water===v)water=null
+     if(!voices.size&&!on&&ctx.state==='running')ctx.suspend().catch(()=>{})
+   }
+   if(loop){
+     water=v
+     src.loop=true;src.loopStart=start;src.loopEnd=start+duration
+     output.gain.setValueAtTime(0,now)
+     output.gain.linearRampToValueAtTime(level,now+1.35)
+     src.start(now,start)
+   }else{
+     output.gain.value=level
+     src.start(now,rate<0?0:start,duration)
+   }
+ }
+ function river(){
+   const db=t>=9.04&&t<11.99?-30:t>=18.38&&t<37.53?-24.5:
+     t>=120.9&&t<storyBeat(9)?-24.5:t>=storyBeat(firstWork+9)&&t<storyFinish+.6?-35:0
+   if(!db){if(water)fade(water,.65);return}
+   if(!water)sound('river',db)
+ }
+ function sync(L){
+   const before=last,prior=line,age=lamp
+   last=t;line=front;lamp=L
+   if(hold&&(t!==before||auto))hold=false
+   if(!active())return
+   const back=t<before-.00001,skip=t-before>(t<18?.40:3.25)
+   if(back||skip){
+     for(const v of voices)if(v!==water)fade(v)
+   }
+   river()
+   if(back||skip)return
+   if(t===0&&!reduce){
+     if(age<.05&&L>=.05)sound('light',-16,1,0,.15)
+     if(age<3.69&&L>=3.69)sound('glint',-24,1.07,0,1.25)
+   }
+   if(t===before&&line===prior)return
+   for(const v of voices)if(t>=v.until)fade(v,.07)
+   // Only the last crossed marker can fire on a dropped frame.
+   if(t>before){
+     const i=cues.findLastIndex(c=>c[0]<=t)
+     if(i>=0&&cues[i][0]>before){
+       const [,name,db,rate,pan,until]=cues[i]
+       if(until===undefined||t<until)sound(name,db,rate,pan,until)
+     }
+   }
+   if(line!==prior&&line>=0&&t>=storyStart&&t>before){
+     for(const v of voices)if(v!==water&&prior>=0)fade(v,.22)
+     if(line>prior&&verses.has(line))sound(...verses.get(line))
+   }
+ }
+ // This insert plays on its own media clock, including manual replays.
+ function credit(time){
+   if(creditTime<.64&&time>=.64&&time<1.05)sound('select',-22,.92,.12)
+   creditTime=time
+ }
+ async function load(){
+   const res=await fetch('media/studio-fx.mp3?v=1',{signal:AbortSignal.timeout?.(20000)})
+   if(!res.ok)throw Error('Effects unavailable')
+   const decoded=await ctx.decodeAudioData(await res.arrayBuffer())
+   if(decoded.duration<39.185)throw Error('Incomplete effects')
+   return decoded
+ }
+ async function enable(){
+   const id=++revision
+   hold=failed=false;on=true;label()
+   try{
+     if(!ctx)ctx=new Context({latencyHint:'interactive'})
+     // Both operations begin in the user gesture, including on iOS.
+     const resume=ctx.resume()
+     if(!buffer&&!loading)loading=load().finally(()=>{loading=null})
+     const [,data]=await Promise.all([resume,buffer||loading])
+     buffer=data
+     if(!on||id!==revision)return
+     last=t;line=front;label()
+     if(document.hidden)return
+     river()
+     sound(t===0?'glint':'note',t===0?-25:-28,1.1,0,t===0?1.25:Infinity)
+   }catch{
+     if(id!==revision)return
+     on=false;failed=true;clear();label()
+     if(ctx)ctx.suspend().catch(()=>{})
+   }
+ }
+ button.addEventListener('click',()=>{
+   if(on){
+     revision++;on=false
+     if(!voices.size&&ctx)ctx.suspend().catch(()=>{})
+     clear();label()
+   }
+   else enable()
+ })
+ function sleep(){
+   clear()
+   if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{})
+ }
+ function wake(){
+   if(!document.hidden&&on&&ctx)ctx.resume().then(river).catch(()=>{})
+ }
+ function seek(){clear();last=t;line=-1;lamp=0;hold=false;creditTime=0}
+ function pause(){hold=true;clear()}
+ label()
+ return {label,sync,credit,sleep,wake,seek,pause,sound}
+}
+const studioEffects=createStudioEffects()
 const sceneStops=[
  [0,0],[2.365,1340],[3.159,1900],[3.403,740],[4.34,1170],[5.62,2140],
  [5.89,740],[6.042,920],[6.30,570],[8.285,2900],
@@ -3941,7 +4161,7 @@ function chooseAgent(id){
  harnessButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.agent===id)))
  el('mcpExample').textContent=tr(id==='codex'?'用 Codex 把一份大纲做成可编辑的演示文稿。':'在支持 MCP 的客户端里，用 DeepSeek 把数据做成图表。')
 }
-for(const b of harnessButtons)b.onclick=()=>{stop();pinnedAgent=b.dataset.agent;chooseAgent(pinnedAgent)}
+for(const b of harnessButtons)b.onclick=()=>{stop();studioEffects.sound('note',-27,.84);pinnedAgent=b.dataset.agent;chooseAgent(pinnedAgent)}
 function renderMCP(at){
  const appear=ramp(at,163.92,166.11),depart=ramp(at,175.12,177.34)
  show(harness,appear*(1-depart))
@@ -4610,6 +4830,7 @@ addEventListener('scroll',()=>{
 
 
 function openLarge(i){
+ studioEffects.sound('tap',-25,1.23,.13)
  largeIndex=(i+26)%26;largeHover=null
  largeOrigin=performance.now();recentBeat=0
  el('largeTitle').textContent=tr(chartNames[plotKinds[largeIndex]])
@@ -4780,6 +5001,7 @@ function render(now){
  show(el('end'),done*(1-ramp(lift,.05,.65)))
  el('end').style.transform='translate3d(0,'+(reduce?0:-12*ramp(lift,0,.82))+'%,0) scale('+(reduce?1:.88+.12*done)+')'
  scrollStory(now,lift)
+ studioEffects.sync(L)
  el('end').inert=done<.7||lift>=.25
  let idx=chapters.findLastIndex(c=>t>=c[0]-.02)
  if(idx!==lastChapter){
@@ -4793,7 +5015,10 @@ function render(now){
    if(action.inert!==(headerIn<.5))action.inert=headerIn<.5
  }
  const clearance=iw/ih>.98?(1-ramp(t,14.27,14.61)*(1-ramp(t,18.07,18.55))):1
- show(el('top'),chrome*fade*clearance)
+ show(el('top'),chrome*fade)
+ const header=el('top')
+ if(header.hasAttribute('data-presenting')!==(clearance<1))header.toggleAttribute('data-presenting',clearance<1)
+ if(header.style.getPropertyValue('--clearance')!==String(clearance))header.style.setProperty('--clearance',clearance)
  const hasCaption=t<1.52||(t>featureAt+41.7&&t<featureAt+52.35)||Number(el('voice-note')?.style.opacity)>.01
  el('bar').classList.toggle('with-caption',hasCaption)
  show(el('bar'),chrome);el('bar').style.textShadow='0 1px 8px #000b';const cue=el('scroll'),hint=ramp(L,3.57,4.69)*(1-ramp(t,0,.72))
@@ -4818,6 +5043,7 @@ function invalidate(){
 function pageSleep(){
  if(pausedAt!==null)return
  pausedAt=performance.now()
+ studioEffects.sleep()
  document.documentElement.classList.add('pageAsleep')
  pauseReel()
  feedAtlas(false)
@@ -4835,6 +5061,7 @@ function pageResume(){
   if(front>=0)entered+=gap
   if(plotPanel.open)largeOrigin+=gap
   pausedAt=null
+  studioEffects.wake()
  }
  document.documentElement.classList.remove('pageAsleep')
 

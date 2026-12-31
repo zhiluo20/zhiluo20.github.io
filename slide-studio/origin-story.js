@@ -132,6 +132,7 @@ function movieTitle(){
 }
 function setClip(age,small,alpha){
  const pos=playhead(age)
+ studioEffects.credit(pos)
  if(pos<0||alpha<.002){player.hidden=true;return}
  player.hidden=false
  const zoom=reduce?1:ramp(pos,.08,1.36)

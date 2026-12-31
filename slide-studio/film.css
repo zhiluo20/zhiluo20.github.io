@@ -1289,3 +1289,28 @@ mask-image:radial-gradient(ellipse 64% 56% at 50% 50%,white 44%,#ffffffe3 63%,tr
 #makingCredit{top:61.5%;width:min(94vw,90vh,1250px)}
 @media(max-aspect-ratio:79/100){#makingCredit{width:min(96vw,60vh);top:61.5%}}
 @media(max-height:480px) and (orientation:landscape){#makingCredit{width:79vh;top:63%}}
+
+#top[data-presenting] :is(#home,#get,#languages):not(:hover):not(:focus-within){opacity:var(--clearance)!important}
+#top #sound{pointer-events:auto;transform:translateY(calc((var(--clearance,1) - 1) * var(--pad)))}
+/* Keep the mute control beside the language switch in either locale. */
+#top #sound{opacity:1;width:42px;height:42px;justify-content:center;margin:0 -7px;flex:none;border-radius:50%;transition:background .22s,color .22s}
+#top #sound[hidden]{display:none}
+#sound svg{width:20px;height:20px;filter:drop-shadow(0 1px 4px #10062466)}
+#sound .audible,#sound .retry,#sound[aria-pressed=true] .muted,#sound[data-error] .muted{display:none}
+#sound[aria-pressed=true] .audible,#sound[data-error] .retry{display:block}
+#sound[aria-pressed=true]{color:#ffdef5}
+#sound[aria-busy=true] .audible{animation:soundPending .8s ease-in-out infinite alternate}
+@keyframes soundPending{from{opacity:.15}to{opacity:1}}
+@media(hover:hover){#top #sound:hover{background:#fff2}}
+#pageActions:has(#get[inert]) #sound{margin-left:7px}
+@media(max-width:445px){
+ #pageActions{gap:10px}
+ #top #sound{width:40px;height:40px;margin:0 -7px}
+ #sound svg{width:18px;height:18px}
+ #pageActions:has(#get[inert]) #sound{margin-left:3px}
+}
+@media(max-width:369px){
+ #home{font-size:14px;gap:4px}
+ #pageActions{gap:7px}
+ #top #get{font-size:12px;gap:3px}
+}
