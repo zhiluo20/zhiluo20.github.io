@@ -1314,3 +1314,10 @@ mask-image:radial-gradient(ellipse 64% 56% at 50% 50%,white 44%,#ffffffe3 63%,tr
  #pageActions{gap:7px}
  #top #get{font-size:12px;gap:3px}
 }
+
+/* A blocked browser must never look as if it is already playing. */
+#pageActions:has(#get[inert]) #sound[data-waiting]::after{
+ content:"轻触开启声音";position:absolute;top:100%;right:10px;white-space:nowrap;
+ font-size:12px;font-weight:450;letter-spacing:.02em;color:#ffecfb;text-shadow:0 1px 8px #220b27
+}
+html:lang(en) #pageActions:has(#get[inert]) #sound[data-waiting]::after{content:"Tap for sound"}

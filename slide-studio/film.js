@@ -3424,8 +3424,8 @@ function scrollStory(now,lift){
 // Each pair is a resting position on the existing artwork clock and the
 // duration of the move into it. A wheel/touch distance is never a timecode.
 const storyCount=linesOfStory.length
-// Only non-vocal effects. No audio fetch, decoder, or audio clock until
-// a visitor opts in. Positions below are the same ones used by render().
+// Instrumental music and non-vocal effects share the scene clock.
+// Audio loading is independent of the visual boot and progress bar.
 function createStudioEffects(){
  const button=el('sound'),Context=window.AudioContext||window.webkitAudioContext
  const clips={
@@ -3479,13 +3479,97 @@ function createStudioEffects(){
  let ctx,buffer,loading,on=false,failed=false,revision=0,hold=false
  let last=t,line=-1,creditTime=0,lamp=0,water=null
  const reversed=new Map(),voices=new Set()
+ // The two instrumental cues are cut into five sections, each with a
+ // non-repeating lead-in and a pre-mixed loop. The loop follows audio time
+ // while the choice of section follows the scene, never scroll velocity.
+ const loops={"studio": [10.0, 35.7], "stage": [5.16, 48.74], "gallery": [5.4, 52.7], "story": [8.05, 60.45], "credits": [5.7, 50.2]}
+ let theme='',music=null,loadingMusic=null,pausedMusic=null
+ const scoreNodes=new Set()
+ function retire(track,seconds){
+   if(!track)return
+   const now=ctx.currentTime,g=track.bus.gain
+   const level=g.value
+   g.cancelScheduledValues(now)
+   g.setValueAtTime(level,now)
+   g.linearRampToValueAtTime(0,now+seconds)
+   track.src.stop(now+seconds+.01)
+ }
+ function stopScore(seconds,remember=false){
+   theme=''
+   loadingMusic?.abort()
+   loadingMusic=null
+   if(!remember)pausedMusic=null
+   else if(music){
+     const {name,src,origin}=music
+     const [a,b]=loops[name],pos=Math.max(0,ctx.currentTime-origin)
+     pausedMusic={name,data:src.buffer,offset:pos<b?pos:a+(pos-b)%(b-a)}
+   }
+   for(const node of scoreNodes)retire(node,seconds)
+   music=null
+ }
+ function playScore(name,data,offset){
+   const [a,b]=loops[name],now=ctx.currentTime
+   const src=ctx.createBufferSource(),bus=ctx.createGain()
+   const track={name,src,bus,origin:now-offset}
+   src.buffer=data
+   src.loop=true;src.loopStart=a;src.loopEnd=b
+   src.connect(bus).connect(ctx.destination)
+   src.onended=()=>{
+     src.disconnect();bus.disconnect();scoreNodes.delete(track)
+     if(!scoreNodes.size&&!on&&!voices.size)ctx.suspend().catch(()=>{})
+   }
+   const blend=music?1.8:.42
+   bus.gain.setValueAtTime(0,now)
+   bus.gain.linearRampToValueAtTime(1.42,now+blend)
+   retire(music,blend)
+   scoreNodes.add(track)
+   music=track
+   src.start(now,offset)
+ }
+ async function changeScore(name){
+   loadingMusic?.abort()
+   loadingMusic=null
+   theme=name
+   if(music?.name===name){label();return}
+   const saved=pausedMusic
+   pausedMusic=null
+   if(saved?.name===name){playScore(name,saved.data,saved.offset);label();return}
+   const request=new AbortController()
+   loadingMusic=request;label()
+   const timeout=setTimeout(()=>request.abort(),25000)
+   try{
+     const res=await fetch('media/sound/'+name+'.mp3?v=1',{signal:request.signal})
+     if(!res.ok)throw Error('Music unavailable')
+     const data=await ctx.decodeAudioData(await res.arrayBuffer())
+     if(request!==loadingMusic)return
+     if(data.duration<loops[name][1])throw Error('Incomplete music')
+     playScore(name,data,0)
+   }catch{
+     if(request!==loadingMusic)return
+     // Keep a working effects track available even on a slow network.
+     failed=true
+   }finally{
+     clearTimeout(timeout)
+     if(request===loadingMusic){loadingMusic=null;label()}
+   }
+ }
+ function syncScore(){
+   if(!on||!ctx||hold||document.hidden)return
+   const name=t<8.33?'studio':t<18.02?'stage':t<storyStart?'gallery':
+     t<storyBeat(firstWork-1)?'story':t<storyFinish+.6?'credits':'end'
+   if(name===theme)return
+   if(name==='end'){stopScore(4.2);theme=name;label();return}
+   changeScore(name)
+ }
+
  function label(){
-   const name=failed?(english?'Retry sound effects':'重新加载音效'):
-     on?(english?'Mute sound effects':'关闭音效'):(english?'Enable sound effects':'开启音效')
+   const name=failed&&!on?(english?'Retry audio':'重试播放'):
+     on?(english?'Mute music and sound effects':'关闭配乐和音效'):(english?'Enable music and sound effects':'开启配乐和音效')
    button.title=name
    button.setAttribute('aria-label',name)
    button.setAttribute('aria-pressed',String(on))
-   button.setAttribute('aria-busy',String(on&&!buffer))
+   button.setAttribute('aria-busy',String(on&&!!(loading||loadingMusic)))
+   button.toggleAttribute('data-waiting',armed)
    button.toggleAttribute('data-error',failed)
  }
  button.hidden=!Context
@@ -3539,7 +3623,7 @@ function createStudioEffects(){
    src.onended=()=>{
      voices.delete(v);src.disconnect();output.disconnect()
      if(water===v)water=null
-     if(!voices.size&&!on&&ctx.state==='running')ctx.suspend().catch(()=>{})
+     if(!voices.size&&!scoreNodes.size&&!on&&ctx.state==='running')ctx.suspend().catch(()=>{})
    }
    if(loop){
      water=v
@@ -3562,6 +3646,7 @@ function createStudioEffects(){
    const before=last,prior=line,age=lamp
    last=t;line=front;lamp=L
    if(hold&&(t!==before||auto))hold=false
+   syncScore()
    if(!active())return
    const back=t<before-.00001,skip=t-before>(t<18?.40:3.25)
    if(back||skip){
@@ -3600,46 +3685,79 @@ function createStudioEffects(){
    if(decoded.duration<39.185)throw Error('Incomplete effects')
    return decoded
  }
- async function enable(){
-   const id=++revision
-   hold=failed=false;on=true;label()
+ // Start when the opening is ready. If autoplay is restricted, keep the
+ // context armed and retry resume() inside the first real interaction.
+ let armed=false
+ const unlockEvents=['pointerdown','pointerup','touchend','keydown','click']
+ function arm(value){
+   armed=value
+   for(const type of unlockEvents){
+     if(value)document.addEventListener(type,unlock,{capture:true,passive:true})
+     else document.removeEventListener(type,unlock,true)
+   }
+   label()
+ }
+ function unlock(event){
+   if(!armed||document.hidden||event?.target?.closest?.('#sound'))return
    try{
-     if(!ctx)ctx=new Context({latencyHint:'interactive'})
-     // Both operations begin in the user gesture, including on iOS.
-     const resume=ctx.resume()
+     if(!ctx){
+       ctx=new Context({latencyHint:'interactive'})
+       ctx.onstatechange=join
+     }
+     if(ctx.state==='running')join()
+     else ctx.resume().then(join).catch(()=>{if(armed)label()})
+   }catch{failed=true;arm(false)}
+ }
+ function start(){
+   if(!Context||on)return
+   failed=false
+   arm(true)
+   unlock()
+ }
+ async function join(){
+   if(!armed||document.hidden||ctx.state!=='running')return
+   const id=++revision
+   on=true;hold=failed=false
+   arm(false)
+   syncScore()
+   try{
      if(!buffer&&!loading)loading=load().finally(()=>{loading=null})
-     const [,data]=await Promise.all([resume,buffer||loading])
-     buffer=data
+     buffer=await (buffer||loading)
      if(!on||id!==revision)return
      last=t;line=front;label()
      if(document.hidden)return
      river()
-     sound(t===0?'glint':'note',t===0?-25:-28,1.1,0,t===0?1.25:Infinity)
+     if(t===0&&!reduce){
+       if(lamp<1.7)sound('light',-16,1.12,0,.15)
+       else if(lamp>=3.69)sound('glint',-25,1.07,0,1.25)
+     }
    }catch{
-     if(id!==revision)return
-     on=false;failed=true;clear();label()
-     if(ctx)ctx.suspend().catch(()=>{})
+     // A failed effects request must not interrupt the music or the page.
+     if(id===revision){failed=true;label()}
    }
  }
  button.addEventListener('click',()=>{
-   if(on){
-     revision++;on=false
-     if(!voices.size&&ctx)ctx.suspend().catch(()=>{})
-     clear();label()
-   }
-   else enable()
+   if(!on){start();return}
+   revision++;on=failed=false
+   stopScore(.075)
+   if(!voices.size&&!scoreNodes.size&&ctx)ctx.suspend().catch(()=>{})
+   clear();label()
  })
  function sleep(){
    clear()
    if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{})
  }
  function wake(){
-   if(!document.hidden&&on&&ctx)ctx.resume().then(river).catch(()=>{})
+   if(armed)unlock()
+   if(!document.hidden&&on&&ctx)ctx.resume().then(()=>{syncScore();river()}).catch(()=>{})
  }
- function seek(){clear();last=t;line=-1;lamp=0;hold=false;creditTime=0}
- function pause(){hold=true;clear()}
+ function seek(){
+   clear();last=t;line=-1;lamp=0;hold=false;creditTime=0
+   if(t===0)stopScore(.25)
+ }
+ function pause(){hold=true;stopScore(.13,true);clear();label()}
  label()
- return {label,sync,credit,sleep,wake,seek,pause,sound}
+ return {start,label,sync,credit,sleep,wake,seek,pause,sound}
 }
 const studioEffects=createStudioEffects()
 const sceneStops=[
@@ -5163,4 +5281,5 @@ studioBoot.start(()=>{
  openScene()
  if(first&&!reduce)started-=620
  schedule()
+ studioEffects.start()
 })
